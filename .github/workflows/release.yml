@@ -1,0 +1,52 @@
+name: Release
+
+# Déclenché par un tag de version (ex. v1.0) : le tag marque la version prête,
+# contrairement à un simple push sur la branche principale.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      # gradlew est un script shell commité depuis Windows : le bit exécutable
+      # n'est pas toujours préservé côté runner Linux.
+      - name: Rendre gradlew exécutable
+        run: chmod +x ./gradlew
+
+      - name: Tests unitaires
+        run: ./gradlew testDebugUnitTest
+
+      - name: Lint Android
+        run: ./gradlew lintRelease
+
+      - name: Build APK release
+        run: ./gradlew assembleRelease
+
+      - name: Nommer l'APK de la publication
+        run: cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/SMS2PDF-${GITHUB_REF_NAME}.apk"
+
+      - name: Publier la release GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            app/build/outputs/apk/release/SMS2PDF-${{ github.ref_name }}.apk
+            app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true

@@ -1,2 +1,126 @@
-# sms2pdf
-Convertit l'historique SMS d'un contact en PDF paginé sur Android
+# SMS → PDF
+
+Application Android personnelle qui lit l'historique SMS d'un contact et le
+convertit en PDF paginé. Interface en français, aucun accès Internet.
+
+**[Télécharger la dernière version](https://github.com/nico579/sms2pdf/releases/latest)**
+(APK signé, Android 8.0 ou plus récent).
+
+## Utilisation
+
+1. Installer `SMS2PDF-v1.0.apk` (voir [Installation](#installation)).
+2. Au premier lancement, autoriser l'accès aux **SMS** ; l'accès aux **contacts**
+   est facultatif et sert seulement à afficher les noms au lieu des numéros.
+3. Choisir une conversation dans la liste, ou la retrouver avec la recherche
+   (nom, début de numéro ou extrait de message).
+4. Appuyer sur **Exporter en PDF**. Le fichier est enregistré dans
+   `Téléchargements/SMS2PDF/` et peut être ouvert ou partagé depuis le dialogue
+   qui s'affiche.
+
+Le PDF contient un en-tête avec le contact, le nombre de messages reçus et
+envoyés, la période couverte, puis les messages sous forme de bulles avec
+séparateurs de jour et numéros de page. Le nom du fichier suit le modèle
+`SMS_<contact>_<AAAAMMJJ_HHMM>.pdf`.
+
+Les conversations qui utilisent plusieurs écritures d'un même numéro
+(`+33 6 12 34 56 78`, `0612345678`, `06 12 34 56 78`) sont réunies : le zéro
+initial et l'indicatif français sont retirés pour la clé de regroupement, sans
+confondre les numéros courts ni deux abonnés étrangers distincts.
+
+## Installation
+
+L'APK n'est pas distribué sur le Play Store. Depuis un navigateur ou un
+gestionnaire de fichiers Android :
+
+1. Autoriser l'installation depuis cette source si Android le demande.
+2. Ouvrir `SMS2PDF-v1.0.apk` et confirmer.
+3. Si une version précédente est installée, elle est mise à jour sans perte de
+   données tant que l'APK est signé avec la même clé (celle du dépôt).
+
+Les mises à jour se font en installant le nouvel APK par-dessus l'ancien.
+
+## Permissions et vie privée
+
+| Permission | Raison |
+| --- | --- |
+| `READ_SMS` | Lire l'historique des conversations. Obligatoire. |
+| `READ_CONTACTS` | Afficher les noms associés aux numéros. Facultatif. |
+| `WRITE_EXTERNAL_STORAGE` | Enregistrer dans Téléchargements, uniquement jusqu'à Android 9. |
+
+L'application ne déclare **aucune permission Internet** : les messages ne
+quittent jamais l'appareil. Les PDF sont écrits localement, et le partage passe
+par un `FileProvider` qui n'expose que le fichier choisi.
+
+## Limites connues
+
+- Seuls les **SMS** sont lus ; les MMS et les conversations RCS ne sont pas
+  inclus.
+- Certains fabricants restreignent l'accès aux SMS ou demandent une autorisation
+  supplémentaire dans leurs réglages propriétaires.
+- Android réserve `READ_SMS` aux applications de messagerie par défaut : cette
+  application est donc prévue pour un usage personnel, hors Play Store.
+- La boîte d'envoi et les messages en échec sont comptés comme envoyés ; les
+  brouillons sont ignorés.
+- Un message très long est tronqué dans le PDF au-delà de 32 lignes.
+
+## Construction
+
+Prérequis : JDK 17 ou 21 et le SDK Android (plateforme 37, build-tools 36).
+Gradle 9.8.0 est fourni par le wrapper.
+
+```powershell
+# Tests unitaires puis APK release, hors ligne
+.\build.ps1
+
+# Uniquement les tests
+.\build.ps1 -Mode tests
+
+# Uniquement l'APK
+.\build.ps1 -Mode apk
+
+# Contrôle lint (nécessite le moteur lint dans le cache ou une connexion)
+.\build.ps1 -Lint -Online
+```
+
+Sortie : `app/build/outputs/apk/release/app-release.apk`. Le script accepte
+aussi `gradlew.bat` directement :
+
+```powershell
+.\gradlew.bat --offline testDebugUnitTest assembleRelease
+```
+
+La release est minifiée et signée avec `app/debug.keystore`, la clé de
+développement versionnée dans le dépôt (mot de passe et alias standard
+`android`). Cela permet des installations successives par-dessus l'ancienne
+version ; ce n'est pas une clé de publication Play Store.
+
+Le contrôle lint complet est exécuté par le workflow GitHub
+(`.github/workflows/release.yml`) : le cache Gradle de la machine de
+développement ne contient que le moteur lint 32.0.1, alors que l'AGP utilisé
+réclame 32.5.1.
+
+## Tests
+
+34 tests JVM couvrent les parties indépendantes d'Android : regroupement des
+numéros, indexation et recherche des conversations, nommage des fichiers,
+statistiques, pagination du PDF et formats de dates français.
+
+```powershell
+.\build.ps1 -Mode tests
+```
+
+## Structure
+
+```
+app/src/main/java/com/nico/sms2pdf/
+  MainActivity.java            liste des conversations, recherche, permissions
+  ConversationActivity.java    fil de messages et export
+  data/                        modèle, accès SMS, annuaire, regroupement
+  pdf/                         génération A4, pagination, nommage, stockage
+  ui/                          adaptateurs RecyclerView et couleurs d'avatar
+  util/                        dates françaises
+```
+
+## Licence
+
+GPL-3.0, voir [LICENSE](LICENSE).

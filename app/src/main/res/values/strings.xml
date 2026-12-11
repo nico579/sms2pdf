@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SMS → PDF</string>
+
+    <string name="main_title">SMS → PDF</string>
+    <string name="main_subtitle">Choisir une conversation</string>
+    <string name="search_hint">Rechercher un nom ou un numéro</string>
+    <string name="search_clear">Effacer la recherche</string>
+
+    <string name="empty_conversations_title">Aucune conversation</string>
+    <string name="empty_conversations_body">Aucun SMS n\'a été trouvé sur cet appareil.</string>
+    <string name="empty_messages_title">Aucun message</string>
+    <string name="empty_messages_body">Cette conversation ne contient aucun SMS lisible.</string>
+    <string name="empty_search_title">Aucun résultat</string>
+    <string name="empty_search_body">Aucune conversation ne correspond à « %1$s ».</string>
+
+    <string name="permission_title">Accès aux SMS requis</string>
+    <string name="permission_body">SMS → PDF lit l\'historique SMS de cet appareil pour l\'afficher et le convertir en PDF. Rien n\'est envoyé sur Internet.</string>
+    <string name="permission_grant">Autoriser l\'accès</string>
+    <string name="permission_settings">Ouvrir les réglages</string>
+    <string name="permission_contacts_note">L\'accès aux contacts affiche les noms. Il reste facultatif : les numéros suffisent.</string>
+
+    <string name="loading_conversations">Chargement des conversations…</string>
+    <string name="loading_messages">Chargement des messages…</string>
+    <string name="footer_counts">%1$s · %2$s</string>
+
+    <string name="export_button">Exporter en PDF</string>
+    <string name="exporting">Création du PDF…</string>
+    <string name="export_dialog_title">PDF généré</string>
+    <string name="export_dialog_message">%1$s\n\n%2$s</string>    <string name="saved_in_downloads">Enregistré dans Téléchargements/SMS2PDF/%1$s</string>
+    <string name="saved_in_cache">Enregistré dans le cache de l\'application ; le partage reste possible.</string>
+    <string name="open">Ouvrir</string>
+    <string name="share">Partager</string>
+    <string name="close">Fermer</string>
+    <string name="no_pdf_app">Aucune application PDF n\'est installée.</string>
+    <string name="share_title">Partager le PDF</string>
+    <string name="export_failed">Impossible de générer le PDF : %1$s</string>
+    <string name="read_failed">Lecture des SMS impossible : %1$s</string>
+    <string name="no_messages_to_export">Aucun message à exporter.</string>
+    <string name="storage_denied">PDF gardé dans le cache de l\'application : l\'accès au stockage a été refusé.</string>
+    <string name="back">Retour</string>
+
+    <string name="pdf_document_title">Historique des SMS</string>
+    <string name="pdf_brand">SMS → PDF</string>
+    <string name="pdf_empty">Aucun message dans cette conversation.</string>
+    <string name="pdf_end">Fin de l\'historique · %1$s</string>
+    <string name="pdf_page">Page %1$d / %2$d</string>
+    <string name="pdf_generated">Généré le %1$s</string>
+    <string name="pdf_received">Reçu</string>
+    <string name="pdf_sent">Envoyé</string>
+    <string name="conversation_period">Du %1$s au %2$s</string>
+
+    <plurals name="plural_messages">
+        <item quantity="one">%d message</item>
+        <item quantity="other">%d messages</item>
+    </plurals>
+    <plurals name="plural_conversations">
+        <item quantity="one">%d conversation</item>
+        <item quantity="other">%d conversations</item>
+    </plurals>
+    <plurals name="plural_received">
+        <item quantity="one">%d reçu</item>
+        <item quantity="other">%d reçus</item>
+    </plurals>
+    <plurals name="plural_sent">
+        <item quantity="one">%d envoyé</item>
+        <item quantity="other">%d envoyés</item>
+    </plurals>
+    <plurals name="plural_pages">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+</resources>
