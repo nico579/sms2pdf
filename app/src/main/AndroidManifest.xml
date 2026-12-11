@@ -9,6 +9,12 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- L'application ne sert à rien sans téléphonie, mais elle reste
+         installable sur une tablette ou ChromeOS pour consulter un PDF. -->
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />

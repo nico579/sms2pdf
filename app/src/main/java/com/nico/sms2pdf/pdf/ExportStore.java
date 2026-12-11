@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 
+import androidx.annotation.RequiresApi;
 import androidx.core.content.FileProvider;
 
 import com.nico.sms2pdf.BuildConfig;
@@ -77,6 +78,7 @@ public final class ExportStore {
         return new Saved(shareUri, shareFile, fileName, inDownloads);
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private static boolean saveToMediaStore(Context context, File source, String fileName) throws IOException {
         ContentResolver resolver = context.getContentResolver();
         ContentValues values = new ContentValues();
