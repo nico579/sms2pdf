@@ -1,0 +1,274 @@
+package com.nico.sms2pdf;
+
+import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.nico.sms2pdf.data.SmsConversation;
+import com.nico.sms2pdf.data.SmsRecord;
+import com.nico.sms2pdf.data.SmsRepository;
+import com.nico.sms2pdf.pdf.ExportStore;
+import com.nico.sms2pdf.pdf.PdfExporter;
+import com.nico.sms2pdf.ui.MessageAdapter;
+import com.nico.sms2pdf.util.Dates;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Conversation d'un contact et export PDF. */
+public final class ConversationActivity extends AppCompatActivity {
+
+    public static final String EXTRA_NAME = "com.nico.sms2pdf.extra.NAME";
+    public static final String EXTRA_ADDRESSES = "com.nico.sms2pdf.extra.ADDRESSES";
+
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final List<SmsRecord> messages = new ArrayList<>();
+
+    private RecyclerView list;
+    private MessageAdapter adapter;
+    private TextView stats;
+    private TextView loadingError;
+    private View loadingView;
+    private View emptyState;
+    private MaterialButton exportButton;
+
+    private List<String> addresses = new ArrayList<>();
+    private String contactName = "";
+    private SmsConversation conversation;
+    private boolean exporting;
+
+    private ActivityResultLauncher<String> storagePermissionLauncher;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_conversation);
+
+        readExtras();
+        MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        toolbar.setTitle(contactName);
+        toolbar.setSubtitle(addresses.isEmpty() ? "" : addresses.get(0));
+        toolbar.setNavigationIcon(R.drawable.ic_back);
+        toolbar.setNavigationContentDescription(R.string.back);
+        toolbar.setNavigationOnClickListener(v -> finish());
+
+        list = findViewById(R.id.list);
+        adapter = new MessageAdapter();
+        LinearLayoutManager layoutManager = new LinearLayoutManager(this);
+        layoutManager.setStackFromEnd(true);
+        list.setLayoutManager(layoutManager);
+        list.setAdapter(adapter);
+
+        stats = findViewById(R.id.stats);
+        loadingView = findViewById(R.id.loading);
+        loadingError = findViewById(R.id.loading_error);
+        emptyState = findViewById(R.id.empty_state);
+        exportButton = findViewById(R.id.export);
+        exportButton.setOnClickListener(v -> onExportRequested());
+
+        storagePermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                granted -> doExport());
+
+        loadMessages();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        io.shutdown();
+    }
+
+    private void readExtras() {
+        ArrayList<String> extraAddresses = getIntent().getStringArrayListExtra(EXTRA_ADDRESSES);
+        if (extraAddresses != null) {
+            addresses = new ArrayList<>(extraAddresses);
+        }
+        String extraName = getIntent().getStringExtra(EXTRA_NAME);
+        contactName = extraName == null || extraName.trim().isEmpty()
+                ? (addresses.isEmpty() ? getString(R.string.app_name) : addresses.get(0))
+                : extraName;
+    }
+
+    private void loadMessages() {
+        loadingView.setVisibility(View.VISIBLE);
+        loadingError.setVisibility(View.GONE);
+        stats.setText("");
+
+        io.execute(() -> {
+            try {
+                List<SmsRecord> records = new SmsRepository(this).loadForAddresses(addresses);
+                main.post(() -> bindMessages(records));
+            } catch (Exception error) {
+                main.post(() -> showLoadError(error));
+            }
+        });
+    }
+
+    private void bindMessages(List<SmsRecord> records) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        messages.clear();
+        messages.addAll(records);
+        loadingView.setVisibility(View.GONE);
+        adapter.submit(messages);
+
+        if (messages.isEmpty()) {
+            emptyState.setVisibility(View.VISIBLE);
+            exportButton.setEnabled(false);
+            stats.setText(getResources().getQuantityString(R.plurals.plural_messages, 0, 0));
+            return;
+        }
+
+        int received = 0;
+        int sent = 0;
+        for (SmsRecord record : messages) {
+            if (record.isOutgoing()) {
+                sent++;
+            } else {
+                received++;
+            }
+        }
+        long first = messages.get(0).date;
+        long last = messages.get(messages.size() - 1).date;
+        conversation = new SmsConversation(contactName, addresses, contactName, "", last,
+                messages.size(), received, sent);
+        String counts = getResources().getQuantityString(R.plurals.plural_messages, messages.size(), messages.size())
+                + " · " + getResources().getQuantityString(R.plurals.plural_received, received, received)
+                + " · " + getResources().getQuantityString(R.plurals.plural_sent, sent, sent);
+        stats.setText(counts + "\n" + getString(R.string.conversation_period,
+                Dates.compactDate(first), Dates.compactDate(last)));
+        exportButton.setEnabled(true);
+        list.post(() -> list.scrollToPosition(Math.max(0, adapter.rowCount() - 1)));
+    }
+
+    private void showLoadError(Exception error) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        loadingView.setVisibility(View.VISIBLE);
+        loadingError.setText(getString(R.string.read_failed, describe(error)));
+        loadingError.setVisibility(View.VISIBLE);
+        exportButton.setEnabled(false);
+    }
+
+    private void onExportRequested() {
+        if (messages.isEmpty() || exporting) {
+            Toast.makeText(this, R.string.no_messages_to_export, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+        } else {
+            doExport();
+        }
+    }
+
+    private void doExport() {
+        if (exporting || conversation == null || messages.isEmpty()) {
+            return;
+        }
+        exporting = true;
+        setExportBusy(true);
+        SmsConversation snapshotConversation = conversation;
+        List<SmsRecord> snapshotMessages = new ArrayList<>(messages);
+
+        io.execute(() -> {
+            try {
+                PdfExporter.Result result = new PdfExporter(this).export(snapshotConversation, snapshotMessages);
+                ExportStore.Saved saved = ExportStore.publish(this, result.file, result.fileName);
+                main.post(() -> onExported(result, saved));
+            } catch (Exception error) {
+                main.post(() -> onExportFailed(error));
+            }
+        });
+    }
+
+    private void onExported(PdfExporter.Result result, ExportStore.Saved saved) {
+        exporting = false;
+        setExportBusy(false);
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        String pages = getResources().getQuantityString(R.plurals.plural_pages, result.pageCount, result.pageCount);
+        String count = getResources().getQuantityString(
+                R.plurals.plural_messages, result.stats.total, result.stats.total);
+        String location = saved.inDownloads
+                ? getString(R.string.saved_in_downloads, saved.fileName)
+                : getString(R.string.saved_in_cache);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.export_dialog_title)
+                .setMessage(getString(R.string.export_dialog_message, pages + " · " + count, location))
+                .setPositiveButton(R.string.open, (dialog, which) -> openPdf(saved))
+                .setNeutralButton(R.string.share, (dialog, which) -> sharePdf(saved))
+                .setNegativeButton(R.string.close, null)
+                .show();
+    }
+
+    private void onExportFailed(Exception error) {
+        exporting = false;
+        setExportBusy(false);
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        Toast.makeText(this, getString(R.string.export_failed, describe(error)), Toast.LENGTH_LONG).show();
+    }
+
+    private void setExportBusy(boolean busy) {
+        exportButton.setText(busy ? R.string.exporting : R.string.export_button);
+        exportButton.setEnabled(!busy && !messages.isEmpty());
+    }
+
+    private void openPdf(ExportStore.Saved saved) {
+        Intent intent = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(saved.shareUri, "application/pdf")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(this, R.string.no_pdf_app, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void sharePdf(ExportStore.Saved saved) {
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("application/pdf")
+                .putExtra(Intent.EXTRA_STREAM, (Uri) saved.shareUri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(Intent.createChooser(send, getString(R.string.share_title)));
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(this, R.string.no_pdf_app, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static String describe(Exception error) {
+        String message = error.getMessage();
+        return message == null || message.trim().isEmpty() ? error.getClass().getSimpleName() : message;
+    }
+}

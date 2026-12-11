@@ -1,0 +1,15 @@
+# Gradle
+.gradle/
+build/
+**/build/
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+
+# Artefacts locaux
+dist/
+captures/
+*.jks
+!app/debug.keystore
