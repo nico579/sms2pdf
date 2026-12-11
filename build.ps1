@@ -34,9 +34,15 @@ if (-not $Online) {
 
 Push-Location $projectDirectory
 try {
+    # Gradle écrit sa progression sur stderr ; avec ErrorActionPreference Stop,
+    # PowerShell 5.1 interromprait le script et masquerait le vrai message.
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     & .\gradlew.bat @gradleArguments --console=plain
-    if ($LASTEXITCODE -ne 0) {
-        exit $LASTEXITCODE
+    $exitCode = $LASTEXITCODE
+    $ErrorActionPreference = $previousErrorAction
+    if ($exitCode -ne 0) {
+        exit $exitCode
     }
 } finally {
     Pop-Location
