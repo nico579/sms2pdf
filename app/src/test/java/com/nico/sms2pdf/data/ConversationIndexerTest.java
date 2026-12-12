@@ -98,4 +98,37 @@ public class ConversationIndexerTest {
     public void emptyInputProducesNoConversation() {
         assertTrue(ConversationIndexer.build(new ArrayList<>()).isEmpty());
     }
+
+    @Test
+    public void mergesMmsOfTheSameThread() {
+        List<SmsRecord> newestFirst = Arrays.asList(
+                SmsRecord.mms(2, 651, "+33687583812", "", 4000, SmsRecord.TYPE_INBOX, 2, 2),
+                SmsRecord.sms(1, 651, "+33687583812", "Salut", 3000, SmsRecord.TYPE_SENT)
+        );
+
+        List<SmsConversation> conversations = ConversationIndexer.build(newestFirst);
+
+        assertEquals(1, conversations.size());
+        SmsConversation conversation = conversations.get(0);
+        assertEquals(2, conversation.messageCount);
+        assertEquals(1, conversation.receivedCount);
+        assertEquals(1, conversation.sentCount);
+        assertEquals("2 photos", conversation.snippet);
+        assertEquals(Arrays.asList(651L), conversation.threadIds);
+    }
+
+    @Test
+    public void collectsEveryThreadOfAConversation() {
+        List<SmsRecord> newestFirst = Arrays.asList(
+                SmsRecord.sms(3, 237, "0687583812", "groupe", 3000, SmsRecord.TYPE_INBOX),
+                SmsRecord.sms(2, 651, "+33687583812", "simple", 2000, SmsRecord.TYPE_INBOX)
+        );
+
+        List<SmsConversation> conversation = ConversationIndexer.build(newestFirst);
+
+        assertEquals(1, conversation.size());
+        assertEquals(2, conversation.get(0).threadIds.size());
+        assertTrue(conversation.get(0).threadIds.contains(651L));
+        assertTrue(conversation.get(0).threadIds.contains(237L));
+    }
 }

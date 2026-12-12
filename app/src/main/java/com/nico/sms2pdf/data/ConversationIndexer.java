@@ -1,5 +1,7 @@
 package com.nico.sms2pdf.data;
 
+import com.nico.sms2pdf.util.Attachments;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -8,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Regroupe une liste de SMS (du plus récent au plus ancien) par correspondant. */
+/** Regroupe une liste de messages (du plus récent au plus ancien) par correspondant. */
 public final class ConversationIndexer {
 
     private ConversationIndexer() {
@@ -44,6 +46,7 @@ public final class ConversationIndexer {
     private static final class Builder {
         private final String key;
         private final Set<String> addresses = new LinkedHashSet<>();
+        private final Set<Long> threadIds = new LinkedHashSet<>();
         private String snippet = "";
         private long lastDate = Long.MIN_VALUE;
         private int total;
@@ -56,6 +59,9 @@ public final class ConversationIndexer {
 
         void add(SmsRecord record) {
             addresses.add(record.address);
+            if (record.threadId > 0) {
+                threadIds.add(record.threadId);
+            }
             total++;
             if (record.isOutgoing()) {
                 sent++;
@@ -64,7 +70,7 @@ public final class ConversationIndexer {
             }
             if (record.date >= lastDate) {
                 lastDate = record.date;
-                snippet = snippetOf(record.body);
+                snippet = snippetOf(record);
             }
         }
 
@@ -76,7 +82,16 @@ public final class ConversationIndexer {
                 int byLength = Integer.compare(b.length(), a.length());
                 return byLength != 0 ? byLength : a.compareTo(b);
             });
-            return new SmsConversation(key, ordered, null, snippet, lastDate, total, received, sent);
+            return new SmsConversation(key, ordered, new ArrayList<>(threadIds), null, snippet,
+                    lastDate, total, received, sent);
+        }
+
+        private static String snippetOf(SmsRecord record) {
+            if (record.body.trim().isEmpty() && record.hasAttachments()) {
+                String label = Attachments.label(record.attachments, record.photos);
+                return label == null ? "" : label;
+            }
+            return snippetOf(record.body);
         }
 
         static String snippetOf(String body) {

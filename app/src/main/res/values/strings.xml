@@ -14,14 +14,14 @@
     <string name="sort_name">Nom (A → Z)</string>
 
     <string name="empty_conversations_title">Aucune conversation</string>
-    <string name="empty_conversations_body">Aucun SMS n\'a été trouvé sur cet appareil.</string>
+    <string name="empty_conversations_body">Aucun message n\'a été trouvé sur cet appareil.</string>
     <string name="empty_messages_title">Aucun message</string>
-    <string name="empty_messages_body">Cette conversation ne contient aucun SMS lisible.</string>
+    <string name="empty_messages_body">Cette conversation ne contient aucun message lisible.</string>
     <string name="empty_search_title">Aucun résultat</string>
     <string name="empty_search_body">Aucune conversation ne correspond à « %1$s ».</string>
 
-    <string name="permission_title">Accès aux SMS requis</string>
-    <string name="permission_body">SMS → PDF lit l\'historique SMS de cet appareil pour l\'afficher et le convertir en PDF. Rien n\'est envoyé sur Internet.</string>
+    <string name="permission_title">Accès aux messages requis</string>
+    <string name="permission_body">SMS → PDF lit l\'historique des SMS et MMS de cet appareil pour l\'afficher et le convertir en PDF. Rien n\'est envoyé sur Internet.</string>
     <string name="permission_grant">Autoriser l\'accès</string>
     <string name="permission_settings">Ouvrir les réglages</string>
     <string name="permission_contacts_note">L\'accès aux contacts affiche les noms. Il reste facultatif : les numéros suffisent.</string>
@@ -41,12 +41,12 @@
     <string name="no_pdf_app">Aucune application PDF n\'est installée.</string>
     <string name="share_title">Partager le PDF</string>
     <string name="export_failed">Impossible de générer le PDF : %1$s</string>
-    <string name="read_failed">Lecture des SMS impossible : %1$s</string>
+    <string name="read_failed">Lecture des messages impossible : %1$s</string>
     <string name="no_messages_to_export">Aucun message à exporter.</string>
     <string name="storage_denied">PDF gardé dans le cache de l\'application : l\'accès au stockage a été refusé.</string>
     <string name="back">Retour</string>
 
-    <string name="pdf_document_title">Historique des SMS</string>
+    <string name="pdf_document_title">Historique des messages</string>
     <string name="pdf_brand">SMS → PDF</string>
     <string name="pdf_empty">Aucun message dans cette conversation.</string>
     <string name="pdf_end">Fin de l\'historique · %1$s</string>

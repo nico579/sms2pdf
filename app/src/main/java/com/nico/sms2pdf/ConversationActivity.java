@@ -23,9 +23,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.nico.sms2pdf.data.MessageRepository;
 import com.nico.sms2pdf.data.SmsConversation;
 import com.nico.sms2pdf.data.SmsRecord;
-import com.nico.sms2pdf.data.SmsRepository;
 import com.nico.sms2pdf.pdf.ExportStore;
 import com.nico.sms2pdf.pdf.PdfExporter;
 import com.nico.sms2pdf.ui.MessageAdapter;
@@ -41,6 +41,7 @@ public final class ConversationActivity extends AppCompatActivity {
 
     public static final String EXTRA_NAME = "com.nico.sms2pdf.extra.NAME";
     public static final String EXTRA_ADDRESSES = "com.nico.sms2pdf.extra.ADDRESSES";
+    public static final String EXTRA_THREAD_IDS = "com.nico.sms2pdf.extra.THREAD_IDS";
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -55,6 +56,7 @@ public final class ConversationActivity extends AppCompatActivity {
     private MaterialButton exportButton;
 
     private List<String> addresses = new ArrayList<>();
+    private long[] threadIds = new long[0];
     private String contactName = "";
     private SmsConversation conversation;
     private boolean exporting;
@@ -106,6 +108,10 @@ public final class ConversationActivity extends AppCompatActivity {
         if (extraAddresses != null) {
             addresses = new ArrayList<>(extraAddresses);
         }
+        long[] extraThreads = getIntent().getLongArrayExtra(EXTRA_THREAD_IDS);
+        if (extraThreads != null) {
+            threadIds = extraThreads;
+        }
         String extraName = getIntent().getStringExtra(EXTRA_NAME);
         contactName = extraName == null || extraName.trim().isEmpty()
                 ? (addresses.isEmpty() ? getString(R.string.app_name) : addresses.get(0))
@@ -119,12 +125,25 @@ public final class ConversationActivity extends AppCompatActivity {
 
         io.execute(() -> {
             try {
-                List<SmsRecord> records = new SmsRepository(this).loadForAddresses(addresses);
+                List<SmsRecord> records = loadRecords();
                 main.post(() -> bindMessages(records));
             } catch (Exception error) {
                 main.post(() -> showLoadError(error));
             }
         });
+    }
+
+    /** Fil Android quand il est connu, sinon repli sur les adresses. */
+    private List<SmsRecord> loadRecords() {
+        MessageRepository repository = new MessageRepository(this);
+        if (threadIds.length > 0) {
+            List<Long> ids = new ArrayList<>(threadIds.length);
+            for (long threadId : threadIds) {
+                ids.add(threadId);
+            }
+            return repository.loadForThreads(ids);
+        }
+        return repository.loadForAddresses(addresses);
     }
 
     private void bindMessages(List<SmsRecord> records) {
