@@ -13,6 +13,7 @@ import android.text.TextUtils;
 import com.nico.sms2pdf.R;
 import com.nico.sms2pdf.data.SmsConversation;
 import com.nico.sms2pdf.data.SmsRecord;
+import com.nico.sms2pdf.util.Attachments;
 import com.nico.sms2pdf.util.Dates;
 
 import java.io.BufferedOutputStream;
@@ -186,8 +187,9 @@ public final class PdfExporter {
 
     private Block messageBlock(SmsRecord record) {
         int textWidth = (int) (MAX_BUBBLE_WIDTH - 2 * BUBBLE_PAD_H);
+        String body = Attachments.display(record.body, record.attachments, record.photos);
         StaticLayout layout = StaticLayout.Builder
-                .obtain(record.body, 0, record.body.length(), bodyPaint, textWidth)
+                .obtain(body, 0, body.length(), bodyPaint, textWidth)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                 .setLineSpacing(3.2f, 1f)
                 .setIncludePad(false)
@@ -244,7 +246,7 @@ public final class PdfExporter {
         canvas.drawCircle(PAGE_WIDTH - 24f, 2f, 92f, fill);
 
         textSpaced(canvas, context.getString(R.string.pdf_brand), MARGIN, 42f, 8.6f, HEADER_MUTED);
-        text(canvas, "HISTORIQUE DES SMS", CONTENT_RIGHT, 42f, 8.6f, HEADER_MUTED, MEDIUM, Paint.Align.RIGHT);
+        text(canvas, "HISTORIQUE DES MESSAGES", CONTENT_RIGHT, 42f, 8.6f, HEADER_MUTED, MEDIUM, Paint.Align.RIGHT);
 
         namePaint.setTextSize(23f);
         namePaint.setTypeface(MEDIUM);

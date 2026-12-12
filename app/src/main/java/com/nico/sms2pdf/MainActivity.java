@@ -30,6 +30,7 @@ import com.nico.sms2pdf.data.ContactDirectory;
 import com.nico.sms2pdf.data.ConversationIndexer;
 import com.nico.sms2pdf.data.ConversationSearch;
 import com.nico.sms2pdf.data.ConversationSort;
+import com.nico.sms2pdf.data.MessageRepository;
 import com.nico.sms2pdf.data.SmsConversation;
 import com.nico.sms2pdf.data.SmsRecord;
 import com.nico.sms2pdf.data.SmsRepository;
@@ -192,7 +193,7 @@ public final class MainActivity extends AppCompatActivity {
 
         io.execute(() -> {
             try {
-                List<SmsRecord> records = new SmsRepository(MainActivity.this).loadAll();
+                List<SmsRecord> records = new MessageRepository(MainActivity.this).loadAll();
                 List<SmsConversation> indexed = ConversationIndexer.build(records);
                 ContactDirectory directory = ContactDirectory.load(MainActivity.this);
                 List<SmsConversation> named = new ArrayList<>(indexed.size());
@@ -209,8 +210,9 @@ public final class MainActivity extends AppCompatActivity {
                     if (name == null) {
                         named.add(conversation);
                     } else {
-                        named.add(new SmsConversation(conversation.key, conversation.addresses, name,
-                                conversation.snippet, conversation.lastDate, conversation.messageCount,
+                        named.add(new SmsConversation(conversation.key, conversation.addresses,
+                                conversation.threadIds, name, conversation.snippet,
+                                conversation.lastDate, conversation.messageCount,
                                 conversation.receivedCount, conversation.sentCount));
                     }
                 }
@@ -310,6 +312,11 @@ public final class MainActivity extends AppCompatActivity {
         intent.putStringArrayListExtra(ConversationActivity.EXTRA_ADDRESSES,
                 new ArrayList<>(conversation.addresses));
         intent.putExtra(ConversationActivity.EXTRA_NAME, conversation.displayName());
+        long[] threads = new long[conversation.threadIds.size()];
+        for (int i = 0; i < threads.length; i++) {
+            threads[i] = conversation.threadIds.get(i);
+        }
+        intent.putExtra(ConversationActivity.EXTRA_THREAD_IDS, threads);
         startActivity(intent);
     }
 

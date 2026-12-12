@@ -4,11 +4,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Résumé d'une conversation, construit à partir des SMS bruts. */
+/** Résumé d'une conversation, construit à partir des SMS et MMS bruts. */
 public final class SmsConversation {
 
     public final String key;
     public final List<String> addresses;
+    /** Fils Android couverts par la conversation (SMS et MMS y sont rattachés). */
+    public final List<Long> threadIds;
     public final String name;
     public final String snippet;
     public final long lastDate;
@@ -18,8 +20,17 @@ public final class SmsConversation {
 
     public SmsConversation(String key, List<String> addresses, String name, String snippet,
                            long lastDate, int messageCount, int receivedCount, int sentCount) {
+        this(key, addresses, null, name, snippet, lastDate, messageCount, receivedCount, sentCount);
+    }
+
+    public SmsConversation(String key, List<String> addresses, List<Long> threadIds, String name,
+                           String snippet, long lastDate, int messageCount, int receivedCount,
+                           int sentCount) {
         this.key = key;
         this.addresses = Collections.unmodifiableList(new ArrayList<>(addresses));
+        this.threadIds = threadIds == null
+                ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(threadIds));
         this.name = name;
         this.snippet = snippet;
         this.lastDate = lastDate;

@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.nico.sms2pdf.R;
 import com.nico.sms2pdf.data.SmsRecord;
+import com.nico.sms2pdf.util.Attachments;
 import com.nico.sms2pdf.util.Dates;
 
 import java.util.ArrayList;
@@ -72,7 +73,8 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
         String direction = messageHolder.itemView.getContext()
                 .getString(outgoing ? R.string.pdf_sent : R.string.pdf_received);
         messageHolder.caption.setText(direction + " · " + Dates.time(record.date));
-        messageHolder.body.setText(record.body);
+        messageHolder.body.setText(
+                Attachments.display(record.body, record.attachments, record.photos));
         messageHolder.body.setBackgroundResource(
                 outgoing ? R.drawable.bg_msg_out : R.drawable.bg_msg_in);
 

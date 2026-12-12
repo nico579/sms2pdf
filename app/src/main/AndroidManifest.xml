@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Lecture de l'historique SMS et résolution des noms de contacts. -->
+    <!-- Lecture de l'historique SMS et MMS et résolution des noms de contacts. -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Écriture dans Téléchargements uniquement avant Android 10 (API 29). -->

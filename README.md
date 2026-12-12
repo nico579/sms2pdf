@@ -1,16 +1,17 @@
 # SMS → PDF
 
-Application Android personnelle qui lit l'historique SMS d'un contact et le
-convertit en PDF paginé. Interface en français, aucun accès Internet.
+Application Android personnelle qui lit l'historique SMS et MMS d'un contact et
+le convertit en PDF paginé. Interface en français, aucun accès Internet.
 
 **[Télécharger la dernière version](https://github.com/nico579/sms2pdf/releases/latest)**
 (APK signé, Android 8.0 ou plus récent).
 
 ## Utilisation
 
-1. Installer `SMS2PDF-v1.1.0.apk` (voir [Installation](#installation)).
-2. Au premier lancement, autoriser l'accès aux **SMS** ; l'accès aux **contacts**
-   est facultatif et sert seulement à afficher les noms au lieu des numéros.
+1. Installer `SMS2PDF-v1.2.0.apk` (voir [Installation](#installation)).
+2. Au premier lancement, autoriser l'accès aux **SMS et MMS** ; l'accès aux
+   **contacts** est facultatif et sert seulement à afficher les noms au lieu des
+   numéros.
 3. Choisir une conversation dans la liste, ou la retrouver avec la recherche
    (nom, début de numéro ou extrait de message). La liste est triée par nombre
    de messages décroissant par défaut ; le bouton **Trier** de la barre d'outils
@@ -30,13 +31,18 @@ Les conversations qui utilisent plusieurs écritures d'un même numéro
 initial et l'indicatif français sont retirés pour la clé de regroupement, sans
 confondre les numéros courts ni deux abonnés étrangers distincts.
 
+Les **MMS** sont lus comme les SMS : leur texte apparaît dans le fil et dans le
+PDF, et leurs pièces jointes sont signalées par une mention (`1 photo`,
+`3 photos`, `2 pièces jointes`). Les fichiers eux-mêmes (photo, vidéo, PDF) ne
+sont ni extraits ni inclus dans le PDF.
+
 ## Installation
 
 L'APK n'est pas distribué sur le Play Store. Depuis un navigateur ou un
 gestionnaire de fichiers Android :
 
 1. Autoriser l'installation depuis cette source si Android le demande.
-2. Ouvrir `SMS2PDF-v1.1.0.apk` et confirmer.
+2. Ouvrir `SMS2PDF-v1.2.0.apk` et confirmer.
 3. Si une version précédente est installée, elle est mise à jour sans perte de
    données tant que l'APK est signé avec la même clé (celle du dépôt).
 
@@ -46,7 +52,7 @@ Les mises à jour se font en installant le nouvel APK par-dessus l'ancien.
 
 | Permission | Raison |
 | --- | --- |
-| `READ_SMS` | Lire l'historique des conversations. Obligatoire. |
+| `READ_SMS` | Lire l'historique des SMS et MMS. Obligatoire. |
 | `READ_CONTACTS` | Afficher les noms associés aux numéros. Facultatif. |
 | `WRITE_EXTERNAL_STORAGE` | Enregistrer dans Téléchargements, uniquement jusqu'à Android 9. |
 
@@ -56,8 +62,10 @@ par un `FileProvider` qui n'expose que le fichier choisi.
 
 ## Limites connues
 
-- Seuls les **SMS** sont lus ; les MMS et les conversations RCS ne sont pas
-  inclus.
+- Les **SMS et MMS** sont lus ; les conversations **RCS** (chat) ne le sont pas.
+- Les pièces jointes des MMS ne sont pas extraites : le PDF en indique seulement
+  le nombre. Un MMS de groupe sans SMS est rattaché au premier participant
+  (l'expéditeur pour un message reçu, le premier destinataire pour un envoyé).
 - Certains fabricants restreignent l'accès aux SMS ou demandent une autorisation
   supplémentaire dans leurs réglages propriétaires.
 - Android réserve `READ_SMS` aux applications de messagerie par défaut : cette
@@ -104,9 +112,11 @@ réclame 32.5.1.
 
 ## Tests
 
-44 tests JVM couvrent les parties indépendantes d'Android : regroupement des
-numéros, indexation et recherche des conversations, tri de la liste, nommage
-des fichiers, statistiques, pagination du PDF et formats de dates français.
+64 tests JVM couvrent les parties indépendantes d'Android : regroupement des
+numéros, indexation et recherche des conversations, tri de la liste,
+interprétation des MMS (dates en secondes, parties texte, pièces jointes,
+adresses), nommage des fichiers, statistiques, pagination du PDF et formats de
+dates français.
 
 Deux tests Robolectric ouvrent réellement `MainActivity` et
 `ConversationActivity` : ils exercent le thème, les ressources, la mise en page
@@ -124,7 +134,7 @@ démarrage a été trouvé de cette façon).
 app/src/main/java/com/nico/sms2pdf/
   MainActivity.java            liste des conversations, recherche, tri, permissions
   ConversationActivity.java    fil de messages et export
-  data/                        modèle, accès SMS, annuaire, regroupement
+  data/                        modèle, accès SMS et MMS, annuaire, regroupement, tri
   pdf/                         génération A4, pagination, nommage, stockage
   ui/                          adaptateurs RecyclerView et couleurs d'avatar
   util/                        dates françaises
