@@ -7,6 +7,12 @@
     <string name="search_hint">Rechercher un nom ou un numéro</string>
     <string name="search_clear">Effacer la recherche</string>
 
+    <string name="sort_action">Trier</string>
+    <string name="sort_title">Trier les conversations</string>
+    <string name="sort_messages">Nombre de messages</string>
+    <string name="sort_recent">Dernier message</string>
+    <string name="sort_name">Nom (A → Z)</string>
+
     <string name="empty_conversations_title">Aucune conversation</string>
     <string name="empty_conversations_body">Aucun SMS n\'a été trouvé sur cet appareil.</string>
     <string name="empty_messages_title">Aucun message</string>

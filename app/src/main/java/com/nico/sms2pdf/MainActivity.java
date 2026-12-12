@@ -2,6 +2,7 @@ package com.nico.sms2pdf;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -24,9 +25,11 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.nico.sms2pdf.data.ContactDirectory;
 import com.nico.sms2pdf.data.ConversationIndexer;
 import com.nico.sms2pdf.data.ConversationSearch;
+import com.nico.sms2pdf.data.ConversationSort;
 import com.nico.sms2pdf.data.SmsConversation;
 import com.nico.sms2pdf.data.SmsRecord;
 import com.nico.sms2pdf.data.SmsRepository;
@@ -40,9 +43,15 @@ import java.util.concurrent.Executors;
 /** Écran principal : conversations SMS disponibles sur l'appareil. */
 public final class MainActivity extends AppCompatActivity {
 
+    /** Préférences locales : aucun accès Internet, rien ne sort de l'appareil. */
+    private static final String PREFERENCES = "sms2pdf";
+    private static final String KEY_SORT = "sort_order";
+
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<SmsConversation> conversations = new ArrayList<>();
+
+    private ConversationSort.Order sortOrder = ConversationSort.DEFAULT;
 
     private RecyclerView list;
     private ConversationAdapter adapter;
@@ -68,6 +77,15 @@ public final class MainActivity extends AppCompatActivity {
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setTitle(R.string.main_title);
         toolbar.setSubtitle(R.string.main_subtitle);
+        toolbar.inflateMenu(R.menu.menu_main);
+        toolbar.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == R.id.action_sort) {
+                showSortDialog();
+                return true;
+            }
+            return false;
+        });
+        sortOrder = ConversationSort.fromKey(preferences().getString(KEY_SORT, null));
 
         list = findViewById(R.id.list);
         adapter = new ConversationAdapter(this::openConversation);
@@ -210,6 +228,7 @@ public final class MainActivity extends AppCompatActivity {
         }
         conversations.clear();
         conversations.addAll(loaded);
+        ConversationSort.sort(conversations, sortOrder);
         loadedOnce = true;
         loadingView.setVisibility(View.GONE);
         searchInput.setEnabled(true);
@@ -292,6 +311,48 @@ public final class MainActivity extends AppCompatActivity {
                 new ArrayList<>(conversation.addresses));
         intent.putExtra(ConversationActivity.EXTRA_NAME, conversation.displayName());
         startActivity(intent);
+    }
+
+    private SharedPreferences preferences() {
+        return getSharedPreferences(PREFERENCES, MODE_PRIVATE);
+    }
+
+    /** Menu de tri : trois critères, choix mémorisé pour les prochains lancements. */
+    private void showSortDialog() {
+        ConversationSort.Order[] orders = {
+                ConversationSort.Order.MESSAGES,
+                ConversationSort.Order.RECENT,
+                ConversationSort.Order.NAME
+        };
+        String[] labels = {
+                getString(R.string.sort_messages),
+                getString(R.string.sort_recent),
+                getString(R.string.sort_name)
+        };
+        int checked = 0;
+        for (int i = 0; i < orders.length; i++) {
+            if (orders[i] == sortOrder) {
+                checked = i;
+            }
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.sort_title)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    applySortOrder(orders[which]);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void applySortOrder(ConversationSort.Order order) {
+        if (order == null || order == sortOrder) {
+            return;
+        }
+        sortOrder = order;
+        preferences().edit().putString(KEY_SORT, order.name()).apply();
+        ConversationSort.sort(conversations, sortOrder);
+        updateVisibleConversations();
     }
 
     private static String describe(Exception error) {

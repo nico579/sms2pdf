@@ -8,11 +8,14 @@ convertit en PDF paginé. Interface en français, aucun accès Internet.
 
 ## Utilisation
 
-1. Installer `SMS2PDF-v1.0.1.apk` (voir [Installation](#installation)).
+1. Installer `SMS2PDF-v1.1.0.apk` (voir [Installation](#installation)).
 2. Au premier lancement, autoriser l'accès aux **SMS** ; l'accès aux **contacts**
    est facultatif et sert seulement à afficher les noms au lieu des numéros.
 3. Choisir une conversation dans la liste, ou la retrouver avec la recherche
-   (nom, début de numéro ou extrait de message).
+   (nom, début de numéro ou extrait de message). La liste est triée par nombre
+   de messages décroissant par défaut ; le bouton **Trier** de la barre d'outils
+   propose aussi le dernier message le plus récent ou le nom de A à Z, et le
+   choix est mémorisé.
 4. Appuyer sur **Exporter en PDF**. Le fichier est enregistré dans
    `Téléchargements/SMS2PDF/` et peut être ouvert ou partagé depuis le dialogue
    qui s'affiche.
@@ -33,7 +36,7 @@ L'APK n'est pas distribué sur le Play Store. Depuis un navigateur ou un
 gestionnaire de fichiers Android :
 
 1. Autoriser l'installation depuis cette source si Android le demande.
-2. Ouvrir `SMS2PDF-v1.0.1.apk` et confirmer.
+2. Ouvrir `SMS2PDF-v1.1.0.apk` et confirmer.
 3. Si une version précédente est installée, elle est mise à jour sans perte de
    données tant que l'APK est signé avec la même clé (celle du dépôt).
 
@@ -101,9 +104,9 @@ réclame 32.5.1.
 
 ## Tests
 
-34 tests JVM couvrent les parties indépendantes d'Android : regroupement des
-numéros, indexation et recherche des conversations, nommage des fichiers,
-statistiques, pagination du PDF et formats de dates français.
+44 tests JVM couvrent les parties indépendantes d'Android : regroupement des
+numéros, indexation et recherche des conversations, tri de la liste, nommage
+des fichiers, statistiques, pagination du PDF et formats de dates français.
 
 Deux tests Robolectric ouvrent réellement `MainActivity` et
 `ConversationActivity` : ils exercent le thème, les ressources, la mise en page
@@ -119,7 +122,7 @@ démarrage a été trouvé de cette façon).
 
 ```
 app/src/main/java/com/nico/sms2pdf/
-  MainActivity.java            liste des conversations, recherche, permissions
+  MainActivity.java            liste des conversations, recherche, tri, permissions
   ConversationActivity.java    fil de messages et export
   data/                        modèle, accès SMS, annuaire, regroupement
   pdf/                         génération A4, pagination, nommage, stockage
