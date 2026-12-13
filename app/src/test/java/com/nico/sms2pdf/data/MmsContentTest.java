@@ -74,6 +74,31 @@ public class MmsContentTest {
         assertTrue(content.text.isEmpty());
         assertEquals(1, content.attachments);
         assertEquals(1, content.photos);
+        assertTrue(content.photoIds.isEmpty());
+    }
+
+    @Test
+    public void collectsPhotoPartIdsInOrder() {
+        MmsContent.Content content = MmsContent.content(Arrays.asList(
+                new MmsContent.Part(11L, "text/plain", "Vacances"),
+                new MmsContent.Part(12L, "image/jpeg", null),
+                new MmsContent.Part(13L, "video/mp4", null),
+                new MmsContent.Part(14L, "image/png", null)
+        ));
+
+        assertEquals(2, content.photos);
+        assertEquals(2, content.photoIds.size());
+        assertEquals(Long.valueOf(12L), content.photoIds.get(0));
+        assertEquals(Long.valueOf(14L), content.photoIds.get(1));
+    }
+
+    @Test
+    public void ignoresPhotoIdsWithoutIdentifier() {
+        MmsContent.Content content = MmsContent.content(Collections.singletonList(
+                new MmsContent.Part("image/jpeg", null)));
+
+        assertEquals(1, content.photos);
+        assertTrue(content.photoIds.isEmpty());
     }
 
     @Test

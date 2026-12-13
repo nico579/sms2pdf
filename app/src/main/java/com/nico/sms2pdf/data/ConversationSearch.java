@@ -1,8 +1,14 @@
 package com.nico.sms2pdf.data;
 
+import java.text.Normalizer;
 import java.util.Locale;
 
-/** Filtrage local de la liste des conversations. */
+/**
+ * Filtrage local de la liste des conversations.
+ *
+ * La comparaison ignore les accents : « Élodie » doit retrouver « elodie »,
+ * comme le fait la saisie avec correction automatique du clavier.
+ */
 public final class ConversationSearch {
 
     private ConversationSearch() {
@@ -12,15 +18,14 @@ public final class ConversationSearch {
         if (query == null) {
             return true;
         }
-        String needle = query.trim().toLowerCase(Locale.FRENCH);
+        String needle = normalize(query);
         if (needle.isEmpty()) {
             return true;
         }
-        String name = conversation.displayName().toLowerCase(Locale.FRENCH);
-        if (name.contains(needle)) {
+        if (normalize(conversation.displayName()).contains(needle)) {
             return true;
         }
-        if (conversation.snippet.toLowerCase(Locale.FRENCH).contains(needle)) {
+        if (normalize(conversation.snippet).contains(needle)) {
             return true;
         }
         String digits = AddressKey.digits(needle);
@@ -32,5 +37,17 @@ public final class ConversationSearch {
             }
         }
         return false;
+    }
+
+    /** Minuscules sans accents ni ponctuation, pour une comparaison tolérante. */
+    static String normalize(String value) {
+        if (value == null) {
+            return "";
+        }
+        String decomposed = Normalizer.normalize(value.trim(), Normalizer.Form.NFD);
+        String withoutMarks = decomposed.replaceAll("\\p{M}+", "");
+        return withoutMarks.toLowerCase(Locale.FRENCH)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim();
     }
 }

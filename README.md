@@ -8,16 +8,17 @@ le convertit en PDF paginé. Interface en français, aucun accès Internet.
 
 ## Utilisation
 
-1. Installer `SMS2PDF-v1.2.0.apk` (voir [Installation](#installation)).
+1. Installer `SMS2PDF-v1.3.0.apk` (voir [Installation](#installation)).
 2. Au premier lancement, autoriser l'accès aux **SMS et MMS** ; l'accès aux
    **contacts** est facultatif et sert seulement à afficher les noms au lieu des
    numéros.
 3. Choisir une conversation dans la liste, ou la retrouver avec la recherche
-   (nom, début de numéro ou extrait de message). La liste est triée par nombre
-   de messages décroissant par défaut ; le bouton **Trier** de la barre d'outils
-   propose aussi le dernier message le plus récent ou le nom de A à Z, et le
-   choix est mémorisé.
-4. Appuyer sur **Exporter en PDF**. Le fichier est enregistré dans
+   (nom, début de numéro ou extrait de message ; les accents et la ponctuation
+   sont ignorés). La liste est triée par nombre de messages décroissant par
+   défaut ; le bouton **Trier** de la barre d'outils propose aussi le dernier
+   message le plus récent ou le nom de A à Z, et le choix est mémorisé.
+4. Appuyer sur **Exporter en PDF**. Une option permet d'**inclure les photos des
+   MMS** ; le choix est mémorisé. Le fichier est enregistré dans
    `Téléchargements/SMS2PDF/` et peut être ouvert ou partagé depuis le dialogue
    qui s'affiche.
 
@@ -33,8 +34,10 @@ confondre les numéros courts ni deux abonnés étrangers distincts.
 
 Les **MMS** sont lus comme les SMS : leur texte apparaît dans le fil et dans le
 PDF, et leurs pièces jointes sont signalées par une mention (`1 photo`,
-`3 photos`, `2 pièces jointes`). Les fichiers eux-mêmes (photo, vidéo, PDF) ne
-sont ni extraits ni inclus dans le PDF.
+`3 photos`, `2 pièces jointes`). L'option **Inclure les photos des MMS** ajoute
+les images au PDF, réduites à 600 pixels et insérées après le message ; les
+vidéos et les autres fichiers ne sont jamais extraits. Un fil très illustré
+produit un PDF plus lourd et un export plus long.
 
 ## Installation
 
@@ -42,7 +45,7 @@ L'APK n'est pas distribué sur le Play Store. Depuis un navigateur ou un
 gestionnaire de fichiers Android :
 
 1. Autoriser l'installation depuis cette source si Android le demande.
-2. Ouvrir `SMS2PDF-v1.2.0.apk` et confirmer.
+2. Ouvrir `SMS2PDF-v1.3.0.apk` et confirmer.
 3. Si une version précédente est installée, elle est mise à jour sans perte de
    données tant que l'APK est signé avec la même clé (celle du dépôt).
 
@@ -63,9 +66,11 @@ par un `FileProvider` qui n'expose que le fichier choisi.
 ## Limites connues
 
 - Les **SMS et MMS** sont lus ; les conversations **RCS** (chat) ne le sont pas.
-- Les pièces jointes des MMS ne sont pas extraites : le PDF en indique seulement
-  le nombre. Un MMS de groupe sans SMS est rattaché au premier participant
-  (l'expéditeur pour un message reçu, le premier destinataire pour un envoyé).
+- Les photos des MMS ne sont incluses dans le PDF que si l'option le demande ;
+  les vidéos et autres fichiers ne sont jamais extraits. Le PDF indique toujours
+  le nombre de pièces jointes. Un MMS de groupe sans SMS est rattaché au premier
+  participant (l'expéditeur pour un message reçu, le premier destinataire pour
+  un envoyé).
 - Certains fabricants restreignent l'accès aux SMS ou demandent une autorisation
   supplémentaire dans leurs réglages propriétaires.
 - Android réserve `READ_SMS` aux applications de messagerie par défaut : cette
@@ -112,11 +117,11 @@ réclame 32.5.1.
 
 ## Tests
 
-64 tests JVM couvrent les parties indépendantes d'Android : regroupement des
-numéros, indexation et recherche des conversations, tri de la liste,
-interprétation des MMS (dates en secondes, parties texte, pièces jointes,
-adresses), nommage des fichiers, statistiques, pagination du PDF et formats de
-dates français.
+71 tests JVM couvrent les parties indépendantes d'Android : regroupement des
+numéros, indexation et recherche des conversations (accents et ponctuation
+ignorés), tri de la liste, interprétation des MMS (dates en secondes, parties
+texte, pièces jointes, adresses), mise à l'échelle des photos, nommage des
+fichiers, statistiques, pagination du PDF et formats de dates français.
 
 Deux tests Robolectric ouvrent réellement `MainActivity` et
 `ConversationActivity` : ils exercent le thème, les ressources, la mise en page

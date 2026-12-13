@@ -101,7 +101,7 @@ public final class MmsRepository {
                     ? SmsRecord.TYPE_INBOX
                     : SmsRecord.TYPE_SENT;
             records.add(SmsRecord.mms(row.id, row.threadId, address, body, row.date, type,
-                    content.attachments, content.photos));
+                    content.attachments, content.photos, content.photoIds));
         }
         return records;
     }
@@ -163,7 +163,7 @@ public final class MmsRepository {
         Map<Long, List<MmsContent.Part>> parts = new HashMap<>();
         boolean bulk = false;
         try (Cursor cursor = context.getContentResolver().query(
-                PARTS_URI, new String[]{COL_MID, COL_CONTENT_TYPE, COL_TEXT}, null, null, null)) {
+                PARTS_URI, new String[]{COL_ID, COL_MID, COL_CONTENT_TYPE, COL_TEXT}, null, null, null)) {
             if (cursor != null) {
                 bulk = true;
                 readParts(cursor, parts);
@@ -181,6 +181,7 @@ public final class MmsRepository {
     }
 
     private static void readParts(Cursor cursor, Map<Long, List<MmsContent.Part>> parts) {
+        int idIndex = cursor.getColumnIndex(COL_ID);
         int midIndex = cursor.getColumnIndex(COL_MID);
         int typeIndex = cursor.getColumnIndex(COL_CONTENT_TYPE);
         int textIndex = cursor.getColumnIndex(COL_TEXT);
@@ -189,9 +190,11 @@ public final class MmsRepository {
             if (mid <= 0) {
                 continue;
             }
+            long id = idIndex >= 0 ? cursor.getLong(idIndex) : 0L;
             String type = typeIndex >= 0 ? cursor.getString(typeIndex) : "";
             String text = textIndex >= 0 ? cursor.getString(textIndex) : "";
-            parts.computeIfAbsent(mid, key -> new ArrayList<>()).add(new MmsContent.Part(type, text));
+            parts.computeIfAbsent(mid, key -> new ArrayList<>())
+                    .add(new MmsContent.Part(id, type, text));
         }
     }
 
@@ -199,17 +202,19 @@ public final class MmsRepository {
     private void readPartsOfMessage(long id, Map<Long, List<MmsContent.Part>> parts) {
         Uri uri = Uri.withAppendedPath(ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, id), "part");
         try (Cursor cursor = context.getContentResolver().query(
-                uri, new String[]{COL_CONTENT_TYPE, COL_TEXT}, null, null, null)) {
+                uri, new String[]{COL_ID, COL_CONTENT_TYPE, COL_TEXT}, null, null, null)) {
             if (cursor == null) {
                 return;
             }
             List<MmsContent.Part> own = new ArrayList<>();
+            int partIdIndex = cursor.getColumnIndex(COL_ID);
             int typeIndex = cursor.getColumnIndex(COL_CONTENT_TYPE);
             int textIndex = cursor.getColumnIndex(COL_TEXT);
             while (cursor.moveToNext()) {
+                long partId = partIdIndex >= 0 ? cursor.getLong(partIdIndex) : 0L;
                 String type = typeIndex >= 0 ? cursor.getString(typeIndex) : "";
                 String text = textIndex >= 0 ? cursor.getString(textIndex) : "";
-                own.add(new MmsContent.Part(type, text));
+                own.add(new MmsContent.Part(partId, type, text));
             }
             if (!own.isEmpty()) {
                 parts.put(id, own);

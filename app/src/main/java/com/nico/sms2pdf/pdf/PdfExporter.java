@@ -1,8 +1,11 @@
 package com.nico.sms2pdf.pdf;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.pdf.PdfDocument;
 import android.text.Layout;
@@ -51,6 +54,11 @@ public final class PdfExporter {
     private static final float CONTENT_BOTTOM = 786f;
     private static final float HEADER_HEIGHT = 160f;
 
+    /** Taille maximale d'une photo affichée, en points PDF (A4 = 595 pt). */
+    private static final float PHOTO_MAX_WIDTH = 200f;
+    private static final float PHOTO_MAX_HEIGHT = 260f;
+    private static final float PHOTO_GAP = 12f;
+
     private static final int HEADER_BG = 0xFF083D33;
     private static final int HEADER_GLOW = 0xFF0D4A3E;
     private static final int HEADER_MUTED = 0xFF9CC9BF;
@@ -71,6 +79,7 @@ public final class PdfExporter {
     private final TextPaint bodyPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint namePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint chipPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint photoPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public PdfExporter(Context context) {
         this.context = context.getApplicationContext();
@@ -89,22 +98,47 @@ public final class PdfExporter {
         public final String fileName;
         public final int pageCount;
         public final PdfStats stats;
+        public final int photos;
 
-        Result(File file, String fileName, int pageCount, PdfStats stats) {
+        Result(File file, String fileName, int pageCount, PdfStats stats, int photos) {
             this.file = file;
             this.fileName = fileName;
             this.pageCount = pageCount;
             this.stats = stats;
+            this.photos = photos;
         }
     }
 
+    /** Accès aux photos d'un MMS, chargées une par une pendant le rendu. */
+    public interface PhotoLoader {
+        /** Dimensions source (largeur, hauteur), ou null si la photo est illisible. */
+        int[] size(long partId);
+
+        Bitmap load(long partId);
+    }
+
     public Result export(SmsConversation conversation, List<SmsRecord> messages) throws IOException {
+        return export(conversation, messages, null);
+    }
+
+    /**
+     * @param photos chargeur de photos, ou null pour ne pas les insérer (le PDF
+     *               indique alors seulement leur nombre).
+     */
+    public Result export(SmsConversation conversation, List<SmsRecord> messages, PhotoLoader photos)
+            throws IOException {
         List<SmsRecord> ordered = new ArrayList<>(messages);
         ordered.sort(Comparator.comparingLong(record -> record.date));
         PdfStats stats = PdfStats.of(ordered);
         long generatedAt = System.currentTimeMillis();
 
-        List<Block> blocks = buildBlocks(ordered, stats);
+        List<Block> blocks = buildBlocks(ordered, stats, photos);
+        int photoCount = 0;
+        for (Block block : blocks) {
+            if (block.kind == Block.PHOTO) {
+                photoCount++;
+            }
+        }
         float[] heights = new float[blocks.size()];
         for (int i = 0; i < blocks.size(); i++) {
             heights[i] = blocks.get(i).height;
@@ -124,7 +158,8 @@ public final class PdfExporter {
             for (int i = 0; i < pages.size(); i++) {
                 PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, i + 1).create();
                 PdfDocument.Page page = document.startPage(info);
-                drawPage(page.getCanvas(), i, pages.size(), pages.get(i), blocks, conversation, stats, generatedAt);
+                drawPage(page.getCanvas(), i, pages.size(), pages.get(i), blocks, conversation, stats,
+                        generatedAt, photos);
                 document.finishPage(page);
             }
             try (BufferedOutputStream stream = new BufferedOutputStream(new FileOutputStream(output))) {
@@ -137,7 +172,7 @@ public final class PdfExporter {
         } finally {
             document.close();
         }
-        return new Result(output, fileName, pages.size(), stats);
+        return new Result(output, fileName, pages.size(), stats, photoCount);
     }
 
     // ---------------------------------------------------------------- layout
@@ -146,6 +181,7 @@ public final class PdfExporter {
         static final int DAY = 0;
         static final int MESSAGE = 1;
         static final int END = 2;
+        static final int PHOTO = 3;
 
         final int kind;
         float height;
@@ -154,13 +190,16 @@ public final class PdfExporter {
         String text;
         StaticLayout layout;
         boolean outgoing;
+        long photoPartId;
+        float photoWidth;
+        float photoHeight;
 
         Block(int kind) {
             this.kind = kind;
         }
     }
 
-    private List<Block> buildBlocks(List<SmsRecord> ordered, PdfStats stats) {
+    private List<Block> buildBlocks(List<SmsRecord> ordered, PdfStats stats, PhotoLoader photos) {
         List<Block> blocks = new ArrayList<>();
         long lastDay = Long.MIN_VALUE;
         for (SmsRecord record : ordered) {
@@ -173,6 +212,9 @@ public final class PdfExporter {
                 lastDay = day;
             }
             blocks.add(messageBlock(record));
+            if (photos != null && !record.photoIds.isEmpty()) {
+                addPhotoBlocks(blocks, record, photos);
+            }
         }
         Block end = new Block(Block.END);
         if (ordered.isEmpty()) {
@@ -183,6 +225,34 @@ public final class PdfExporter {
         end.height = END_BLOCK_HEIGHT;
         blocks.add(end);
         return blocks;
+    }
+
+    /**
+     * Une photo par bloc, dimensionnée à partir de ses seules métadonnées : le
+     * bitmap n'est décodé qu'au moment du dessin pour ne jamais garder tout un
+     * fil en mémoire.
+     */
+    private void addPhotoBlocks(List<Block> blocks, SmsRecord record, PhotoLoader photos) {
+        for (Long partId : record.photoIds) {
+            if (partId == null || partId <= 0) {
+                continue;
+            }
+            int[] size = photos.size(partId);
+            float[] fitted = PhotoFit.fit(
+                    size == null ? 0 : size[0],
+                    size == null ? 0 : size[1],
+                    PHOTO_MAX_WIDTH, PHOTO_MAX_HEIGHT);
+            if (fitted == null) {
+                continue;
+            }
+            Block block = new Block(Block.PHOTO);
+            block.photoPartId = partId;
+            block.outgoing = record.isOutgoing();
+            block.photoWidth = fitted[0];
+            block.photoHeight = fitted[1];
+            block.height = fitted[1] + PHOTO_GAP;
+            blocks.add(block);
+        }
     }
 
     private Block messageBlock(SmsRecord record) {
@@ -215,7 +285,8 @@ public final class PdfExporter {
     // ---------------------------------------------------------------- paint
 
     private void drawPage(Canvas canvas, int pageIndex, int totalPages, PdfPaginator.PageRange range,
-                          List<Block> blocks, SmsConversation conversation, PdfStats stats, long generatedAt) {
+                          List<Block> blocks, SmsConversation conversation, PdfStats stats,
+                          long generatedAt, PhotoLoader photos) {
         if (pageIndex == 0) {
             drawFirstHeader(canvas, conversation, stats);
         } else {
@@ -229,6 +300,10 @@ public final class PdfExporter {
                 drawDay(canvas, block, y);
             } else if (block.kind == Block.MESSAGE) {
                 drawMessage(canvas, block, y);
+            } else if (block.kind == Block.PHOTO) {
+                if (photos != null) {
+                    drawPhoto(canvas, block, y, photos);
+                }
             } else {
                 text(canvas, block.text, PAGE_WIDTH / 2f, y + 21f, 8.4f, MUTED, SANS, Paint.Align.CENTER);
             }
@@ -316,6 +391,25 @@ public final class PdfExporter {
         canvas.translate(left + BUBBLE_PAD_H, top + BUBBLE_PAD_V);
         block.layout.draw(canvas);
         canvas.restore();
+    }
+
+    private void drawPhoto(Canvas canvas, Block block, float y, PhotoLoader photos) {
+        Bitmap bitmap = photos.load(block.photoPartId);
+        if (bitmap == null) {
+            return;
+        }
+        float left = block.outgoing ? CONTENT_RIGHT - block.photoWidth : CONTENT_LEFT;
+        float top = y + 2f;
+        Rect source = new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight());
+        RectF target = new RectF(left, top, left + block.photoWidth, top + block.photoHeight);
+        photoPaint.setFilterBitmap(true);
+        canvas.drawBitmap(bitmap, source, target, photoPaint);
+
+        fill.setStyle(Paint.Style.STROKE);
+        fill.setStrokeWidth(0.6f);
+        fill.setColor(RULE);
+        canvas.drawRect(target, fill);
+        fill.setStyle(Paint.Style.FILL);
     }
 
     private void drawFooter(Canvas canvas, int page, int totalPages, long generatedAt) {
