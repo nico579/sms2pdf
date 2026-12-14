@@ -7,4 +7,14 @@
         android:icon="@drawable/ic_sort"
         android:title="@string/sort_action"
         app:showAsAction="always" />
+
+    <item
+        android:id="@+id/action_export_archive"
+        android:title="@string/archive_export_action"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_import_archive"
+        android:title="@string/archive_import_action"
+        app:showAsAction="never" />
 </menu>

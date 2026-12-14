@@ -52,6 +52,38 @@
     <string name="storage_denied">PDF gardé dans le cache de l\'application : l\'accès au stockage a été refusé.</string>
     <string name="back">Retour</string>
 
+    <string name="archive_export_action">Exporter l\'archive</string>
+    <string name="archive_import_action">Importer une archive</string>
+    <string name="archive_export_running">Création de l\'archive…</string>
+    <string name="archive_import_running">Lecture de l\'archive…</string>
+    <string name="archive_export_title">Archive créée</string>
+    <string name="archive_export_message">%1$s et %2$s exportés.\n\nLes photos et autres pièces jointes ne sont pas incluses. L\'archive se relit avec « Importer une archive ».</string>
+    <string name="archive_export_failed">Création de l\'archive impossible : %1$s</string>
+    <string name="archive_import_title">Archive lue</string>
+    <string name="archive_import_message">%1$s dans l\'archive.\n%2$s sur le téléphone.\n%3$s.\n\n%4$s.</string>
+    <string name="archive_import_message_empty">%1$s dans l\'archive.\n%2$s sur le téléphone.\n%3$s.</string>
+    <string name="archive_import_none">Aucun nouveau SMS à ajouter : tout est déjà présent sur le téléphone.</string>
+    <string name="archive_import_restore">Restaurer</string>
+    <string name="archive_import_error">Lecture de l\'archive impossible : %1$s</string>
+    <string name="archive_need_permission">Autorisez d\'abord l\'accès aux messages.</string>
+
+    <string name="role_dialog_title">Prendre le rôle SMS par défaut ?</string>
+    <string name="role_dialog_message">Android n\'autorise l\'écriture dans la base des SMS qu\'à l\'application de messagerie par défaut. SMS → PDF doit donc prendre ce rôle le temps de la restauration, puis vous le rendrez à « %1$s ».\n\nLes SMS reçus pendant ces quelques secondes seront enregistrés. Les MMS reçus pendant cette période ne peuvent pas l\'être : évitez de restaurer maintenant si vous attendez une photo.</string>
+    <string name="role_previous_fallback">votre application de messagerie habituelle</string>
+    <string name="role_continue">Continuer</string>
+    <string name="role_refused">Le rôle n\'a pas été accordé : aucun message n\'a été restauré.</string>
+    <string name="role_unavailable">Impossible de demander le rôle SMS par défaut sur cet appareil.</string>
+    <string name="restore_running">Restauration des SMS…</string>
+    <string name="restore_done_title">Restauration terminée</string>
+    <string name="restore_done_message">%1$s.\n%2$s.\n%3$s.\n\nRendez maintenant le rôle SMS à votre application de messagerie habituelle dans les réglages.</string>
+    <string name="restore_return_role">Choisir l\'application SMS par défaut</string>
+    <string name="restore_failed">Restauration impossible : %1$s</string>
+
+    <string name="incoming_sms_saved">SMS reçu pendant la restauration : il a été enregistré.</string>
+    <string name="incoming_sms_failed">SMS reçu, mais son enregistrement a échoué.</string>
+    <string name="incoming_mms_unsupported">Un MMS est arrivé pendant que SMS → PDF était l\'application SMS par défaut : il n\'a pas pu être enregistré.</string>
+    <string name="compose_unsupported">SMS → PDF ne sert pas à envoyer des messages. Rendez le rôle SMS à votre application de messagerie dans les réglages.</string>
+
     <string name="pdf_document_title">Historique des messages</string>
     <string name="pdf_brand">SMS → PDF</string>
     <string name="pdf_empty">Aucun message dans cette conversation.</string>
@@ -85,5 +117,33 @@
     <plurals name="plural_photos">
         <item quantity="one">%d photo</item>
         <item quantity="other">%d photos</item>
+    </plurals>
+    <plurals name="plural_sms">
+        <item quantity="one">%d SMS</item>
+        <item quantity="other">%d SMS</item>
+    </plurals>
+    <plurals name="plural_mms">
+        <item quantity="one">%d MMS</item>
+        <item quantity="other">%d MMS</item>
+    </plurals>
+    <plurals name="plural_sms_present">
+        <item quantity="one">%d présent</item>
+        <item quantity="other">%d présents</item>
+    </plurals>
+    <plurals name="plural_mms_ignored">
+        <item quantity="one">%d MMS non pris en charge</item>
+        <item quantity="other">%d MMS non pris en charge</item>
+    </plurals>
+    <plurals name="plural_sms_to_restore">
+        <item quantity="one">%d SMS à restaurer</item>
+        <item quantity="other">%d SMS à restaurer</item>
+    </plurals>
+    <plurals name="plural_sms_inserted">
+        <item quantity="one">%d SMS ajouté</item>
+        <item quantity="other">%d SMS ajoutés</item>
+    </plurals>
+    <plurals name="plural_sms_failed">
+        <item quantity="one">%d SMS n\'a pas pu être ajouté</item>
+        <item quantity="other">%d SMS n\'ont pas pu être ajoutés</item>
     </plurals>
 </resources>

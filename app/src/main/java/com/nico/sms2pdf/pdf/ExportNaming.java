@@ -16,6 +16,12 @@ public final class ExportNaming {
         return "SMS_" + sanitize(contactLabel) + "_" + stamp + ".pdf";
     }
 
+    /** Nom proposé pour une archive complète, tous contacts confondus. */
+    public static String archiveFileName(long timestamp) {
+        String stamp = new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new Date(timestamp));
+        return "SMS2PDF_archive_" + stamp + ".zip";
+    }
+
     static String sanitize(String label) {
         if (label == null) {
             return "contact";

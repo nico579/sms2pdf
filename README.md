@@ -8,7 +8,7 @@ le convertit en PDF paginé. Interface en français, aucun accès Internet.
 
 ## Utilisation
 
-1. Installer `SMS2PDF-v1.3.0.apk` (voir [Installation](#installation)).
+1. Installer `SMS2PDF-v1.4.0.apk` (voir [Installation](#installation)).
 2. Au premier lancement, autoriser l'accès aux **SMS et MMS** ; l'accès aux
    **contacts** est facultatif et sert seulement à afficher les noms au lieu des
    numéros.
@@ -39,13 +39,34 @@ les images au PDF, réduites à 600 pixels et insérées après le message ; les
 vidéos et les autres fichiers ne sont jamais extraits. Un fil très illustré
 produit un PDF plus lourd et un export plus long.
 
+## Archiver et restaurer
+
+Le menu de la barre d'outils propose **Exporter l'archive**. Le fichier ZIP
+contient `messages.csv` (tous les SMS et MMS, un par ligne, texte compris) et un
+mode d'emploi. Les photos et autres pièces jointes ne sont pas incluses ; une
+archive de 3 000 messages pèse environ 130 Ko et reste lisible sans
+l'application.
+
+**Importer une archive** compare son contenu aux messages déjà présents
+(correspondant, date, sens et texte, quelle que soit l'écriture du numéro), puis
+propose de restaurer les SMS manquants. Android n'autorise l'écriture dans la
+base des SMS qu'à l'application de messagerie par défaut : SMS → PDF demande
+donc ce rôle le temps de l'opération, puis invite à le rendre à l'application
+habituelle depuis les réglages des applications par défaut. Pendant ces quelques
+secondes, les SMS reçus sont enregistrés par l'application ; les MMS reçus ne
+peuvent pas l'être.
+
+Seuls les **SMS** sont réinsérés. Les **MMS** sont exportés (texte et nombre de
+pièces jointes) et comptés à l'import, mais ne sont pas restaurés : réécrire un
+MMS exige de reconstruire son PDU binaire et ses parties, hors périmètre.
+
 ## Installation
 
 L'APK n'est pas distribué sur le Play Store. Depuis un navigateur ou un
 gestionnaire de fichiers Android :
 
 1. Autoriser l'installation depuis cette source si Android le demande.
-2. Ouvrir `SMS2PDF-v1.3.0.apk` et confirmer.
+2. Ouvrir `SMS2PDF-v1.4.0.apk` et confirmer.
 3. Si une version précédente est installée, elle est mise à jour sans perte de
    données tant que l'APK est signé avec la même clé (celle du dépôt).
 
@@ -58,6 +79,7 @@ Les mises à jour se font en installant le nouvel APK par-dessus l'ancien.
 | `READ_SMS` | Lire l'historique des SMS et MMS. Obligatoire. |
 | `READ_CONTACTS` | Afficher les noms associés aux numéros. Facultatif. |
 | `WRITE_EXTERNAL_STORAGE` | Enregistrer dans Téléchargements, uniquement jusqu'à Android 9. |
+| `WRITE_SMS`, `SEND_SMS`, `RECEIVE_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH` | Rôle d'application SMS par défaut, demandé uniquement pour restaurer une archive ; Android les accorde avec ce rôle, le temps de l'opération. |
 
 L'application ne déclare **aucune permission Internet** : les messages ne
 quittent jamais l'appareil. Les PDF sont écrits localement, et le partage passe
@@ -77,6 +99,9 @@ par un `FileProvider` qui n'expose que le fichier choisi.
   application est donc prévue pour un usage personnel, hors Play Store.
 - La boîte d'envoi et les messages en échec sont comptés comme envoyés ; les
   brouillons sont ignorés.
+- La restauration ne réinsère que les **SMS** ; les MMS ne sont pas récupérés.
+  Le rôle d'application SMS par défaut n'est détenu que pendant l'opération,
+  mais un MMS reçu dans cet intervalle peut être perdu.
 - Un message très long est tronqué dans le PDF au-delà de 32 lignes.
 
 ## Construction
@@ -117,11 +142,13 @@ réclame 32.5.1.
 
 ## Tests
 
-71 tests JVM couvrent les parties indépendantes d'Android : regroupement des
+89 tests JVM couvrent les parties indépendantes d'Android : regroupement des
 numéros, indexation et recherche des conversations (accents et ponctuation
 ignorés), tri de la liste, interprétation des MMS (dates en secondes, parties
 texte, pièces jointes, adresses), mise à l'échelle des photos, nommage des
-fichiers, statistiques, pagination du PDF et formats de dates français.
+fichiers, format d'archive (échappement CSV, ZIP, refus des fichiers étrangers),
+dédoublonnage avant restauration, statistiques, pagination du PDF et formats de
+dates français.
 
 Deux tests Robolectric ouvrent réellement `MainActivity` et
 `ConversationActivity` : ils exercent le thème, les ressources, la mise en page
@@ -141,6 +168,7 @@ app/src/main/java/com/nico/sms2pdf/
   ConversationActivity.java    fil de messages et export
   data/                        modèle, accès SMS et MMS, annuaire, regroupement, tri
   pdf/                         génération A4, pagination, nommage, stockage
+  backup/                      archive ZIP, dédoublonnage et restauration des SMS
   ui/                          adaptateurs RecyclerView et couleurs d'avatar
   util/                        dates françaises
 ```

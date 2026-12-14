@@ -26,6 +26,11 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.nico.sms2pdf.backup.ArchiveReader;
+import com.nico.sms2pdf.backup.ArchiveWriter;
+import com.nico.sms2pdf.backup.DefaultSmsRole;
+import com.nico.sms2pdf.backup.RestorePlan;
+import com.nico.sms2pdf.backup.SmsRestorer;
 import com.nico.sms2pdf.data.ContactDirectory;
 import com.nico.sms2pdf.data.ConversationIndexer;
 import com.nico.sms2pdf.data.ConversationSearch;
@@ -34,8 +39,12 @@ import com.nico.sms2pdf.data.MessageRepository;
 import com.nico.sms2pdf.data.SmsConversation;
 import com.nico.sms2pdf.data.SmsRecord;
 import com.nico.sms2pdf.data.SmsRepository;
+import com.nico.sms2pdf.pdf.ExportNaming;
 import com.nico.sms2pdf.ui.ConversationAdapter;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -67,8 +76,14 @@ public final class MainActivity extends AppCompatActivity {
 
     private boolean loading;
     private boolean loadedOnce;
+    private boolean archiveBusy;
+
+    private RestorePlan.Plan pendingRestore;
 
     private ActivityResultLauncher<String[]> permissionLauncher;
+    private ActivityResultLauncher<String> archiveExportLauncher;
+    private ActivityResultLauncher<String[]> archiveImportLauncher;
+    private ActivityResultLauncher<Intent> roleLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -82,6 +97,14 @@ public final class MainActivity extends AppCompatActivity {
         toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_sort) {
                 showSortDialog();
+                return true;
+            }
+            if (item.getItemId() == R.id.action_export_archive) {
+                startArchiveExport();
+                return true;
+            }
+            if (item.getItemId() == R.id.action_import_archive) {
+                startArchiveImport();
                 return true;
             }
             return false;
@@ -116,6 +139,24 @@ public final class MainActivity extends AppCompatActivity {
                         showPermissionState(getString(R.string.permission_body));
                     }
                 });
+
+        archiveExportLauncher = registerForActivityResult(
+                new ActivityResultContracts.CreateDocument("application/zip"),
+                uri -> {
+                    if (uri != null) {
+                        writeArchive(uri);
+                    }
+                });
+        archiveImportLauncher = registerForActivityResult(
+                new ActivityResultContracts.OpenDocument(),
+                uri -> {
+                    if (uri != null) {
+                        readArchive(uri);
+                    }
+                });
+        roleLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> onRoleResult());
 
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override
@@ -322,6 +363,245 @@ public final class MainActivity extends AppCompatActivity {
 
     private SharedPreferences preferences() {
         return getSharedPreferences(PREFERENCES, MODE_PRIVATE);
+    }
+
+    // --- Archive des messages et restauration ---------------------------------
+
+    private void startArchiveExport() {
+        if (!hasSmsPermission()) {
+            Toast.makeText(this, R.string.archive_need_permission, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (archiveBusy) {
+            return;
+        }
+        archiveExportLauncher.launch(ExportNaming.archiveFileName(System.currentTimeMillis()));
+    }
+
+    private void writeArchive(Uri target) {
+        archiveBusy = true;
+        Toast.makeText(this, R.string.archive_export_running, Toast.LENGTH_SHORT).show();
+        io.execute(() -> {
+            try {
+                List<SmsRecord> records = new MessageRepository(this).loadAll();
+                int smsCount = 0;
+                int mmsCount = 0;
+                for (SmsRecord record : records) {
+                    if (record.isDraft()) {
+                        continue;
+                    }
+                    if (record.isMms()) {
+                        mmsCount++;
+                    } else {
+                        smsCount++;
+                    }
+                }
+                final int sms = smsCount;
+                final int mms = mmsCount;
+                try (OutputStream output = getContentResolver().openOutputStream(target, "wt")) {
+                    if (output == null) {
+                        throw new IOException("Destination inaccessible");
+                    }
+                    ArchiveWriter.write(output, records);
+                }
+                main.post(() -> {
+                    archiveBusy = false;
+                    showArchiveExported(sms, mms);
+                });
+            } catch (Exception error) {
+                main.post(() -> {
+                    archiveBusy = false;
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(MainActivity.this,
+                                getString(R.string.archive_export_failed, describe(error)),
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private void showArchiveExported(int sms, int mms) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        String smsCount = getResources().getQuantityString(R.plurals.plural_sms, sms, sms);
+        String mmsCount = getResources().getQuantityString(R.plurals.plural_mms, mms, mms);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.archive_export_title)
+                .setMessage(getString(R.string.archive_export_message, smsCount, mmsCount))
+                .setPositiveButton(R.string.close, null)
+                .show();
+    }
+
+    private void startArchiveImport() {
+        if (!hasSmsPermission()) {
+            Toast.makeText(this, R.string.archive_need_permission, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (archiveBusy) {
+            return;
+        }
+        archiveImportLauncher.launch(new String[]{
+                "application/zip",
+                "application/x-zip-compressed",
+                "text/*",
+                "application/octet-stream"
+        });
+    }
+
+    private void readArchive(Uri source) {
+        archiveBusy = true;
+        Toast.makeText(this, R.string.archive_import_running, Toast.LENGTH_SHORT).show();
+        io.execute(() -> {
+            try {
+                List<SmsRecord> archive;
+                try (InputStream input = getContentResolver().openInputStream(source)) {
+                    if (input == null) {
+                        throw new IOException("Fichier illisible");
+                    }
+                    archive = ArchiveReader.read(input);
+                }
+                List<SmsRecord> existing = new MessageRepository(this).loadAll();
+                RestorePlan.Plan plan = RestorePlan.build(archive, existing);
+                main.post(() -> {
+                    archiveBusy = false;
+                    showArchiveSummary(plan);
+                });
+            } catch (Exception error) {
+                main.post(() -> {
+                    archiveBusy = false;
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(MainActivity.this,
+                                getString(R.string.archive_import_error, describe(error)),
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private void showArchiveSummary(RestorePlan.Plan plan) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        String smsCount = getResources().getQuantityString(
+                R.plurals.plural_sms, plan.smsTotal, plan.smsTotal);
+        String present = getResources().getQuantityString(
+                R.plurals.plural_sms_present, plan.duplicates, plan.duplicates);
+        String mms = getResources().getQuantityString(
+                R.plurals.plural_mms_ignored, plan.mmsSkipped, plan.mmsSkipped);
+        String toRestore = getResources().getQuantityString(
+                R.plurals.plural_sms_to_restore, plan.inserts.size(), plan.inserts.size());
+        if (plan.inserts.isEmpty()) {
+            String message = getString(R.string.archive_import_message_empty,
+                    smsCount, present, mms);
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.archive_import_title)
+                    .setMessage(message + "\n\n" + getString(R.string.archive_import_none))
+                    .setPositiveButton(R.string.close, null)
+                    .show();
+            return;
+        }
+        String message = getString(R.string.archive_import_message,
+                smsCount, present, mms, toRestore);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.archive_import_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.archive_import_restore,
+                        (dialog, which) -> confirmRestore(plan))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void confirmRestore(RestorePlan.Plan plan) {
+        if (DefaultSmsRole.isDefault(this)) {
+            doRestore(plan);
+            return;
+        }
+        String previous = DefaultSmsRole.previousAppLabel(this);
+        if (previous == null) {
+            previous = getString(R.string.role_previous_fallback);
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.role_dialog_title)
+                .setMessage(getString(R.string.role_dialog_message, previous))
+                .setPositiveButton(R.string.role_continue,
+                        (dialog, which) -> requestSmsRole(plan))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void requestSmsRole(RestorePlan.Plan plan) {
+        pendingRestore = plan;
+        try {
+            roleLauncher.launch(DefaultSmsRole.requestIntent(this));
+        } catch (RuntimeException error) {
+            pendingRestore = null;
+            Toast.makeText(this, R.string.role_unavailable, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void onRoleResult() {
+        RestorePlan.Plan plan = pendingRestore;
+        pendingRestore = null;
+        if (plan == null) {
+            return;
+        }
+        if (DefaultSmsRole.isDefault(this)) {
+            doRestore(plan);
+        } else {
+            Toast.makeText(this, R.string.role_refused, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void doRestore(RestorePlan.Plan plan) {
+        Toast.makeText(this, R.string.restore_running, Toast.LENGTH_LONG).show();
+        List<SmsRecord> inserts = new ArrayList<>(plan.inserts);
+        io.execute(() -> {
+            try {
+                SmsRestorer.Result result = new SmsRestorer(this).restore(inserts);
+                main.post(() -> {
+                    showRestoreResult(plan, result);
+                    loadConversations();
+                });
+            } catch (Exception error) {
+                main.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(MainActivity.this,
+                                getString(R.string.restore_failed, describe(error)),
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private void showRestoreResult(RestorePlan.Plan plan, SmsRestorer.Result result) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        String inserted = getResources().getQuantityString(
+                R.plurals.plural_sms_inserted, result.inserted, result.inserted);
+        String present = getResources().getQuantityString(
+                R.plurals.plural_sms_present, plan.duplicates, plan.duplicates);
+        String mms = getResources().getQuantityString(
+                R.plurals.plural_mms_ignored, plan.mmsSkipped, plan.mmsSkipped);
+        String message = getString(R.string.restore_done_message, inserted, present, mms);
+        if (result.failed > 0) {
+            message += "\n" + getResources().getQuantityString(
+                    R.plurals.plural_sms_failed, result.failed, result.failed) + ".";
+        }
+
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.restore_done_title)
+                .setMessage(message)
+                .setNegativeButton(R.string.close, null);
+        if (DefaultSmsRole.isDefault(this)) {
+            builder.setPositiveButton(R.string.restore_return_role,
+                    (dialog, which) -> DefaultSmsRole.openSettings(this));
+        }
+        builder.show();
     }
 
     /** Menu de tri : trois critères, choix mémorisé pour les prochains lancements. */
