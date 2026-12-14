@@ -31,6 +31,19 @@ public class ConversationSearchTest {
     @Test
     public void matchesSnippet() {
         assertTrue(ConversationSearch.matches(conversation(), "table"));
+        assertTrue(ConversationSearch.matches(conversation(), "à table"));
+    }
+
+    @Test
+    public void ignoresAccentsOnBothSides() {
+        SmsConversation conversation = new SmsConversation("612345678",
+                Arrays.asList("0612345678"), "Élodie", "Randonnée à Six-Fours", 1000, 3, 2, 1);
+
+        assertTrue(ConversationSearch.matches(conversation, "élodie"));
+        assertTrue(ConversationSearch.matches(conversation, "elodie"));
+        assertTrue(ConversationSearch.matches(conversation, "ELODIE"));
+        assertTrue(ConversationSearch.matches(conversation, "randonnee"));
+        assertTrue(ConversationSearch.matches(conversation, "six fours"));
     }
 
     @Test

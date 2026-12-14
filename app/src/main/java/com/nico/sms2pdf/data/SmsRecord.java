@@ -1,12 +1,18 @@
 package com.nico.sms2pdf.data;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Un message lu dans le fournisseur Android : SMS ou MMS.
  *
  * Le modèle reste indépendant du framework (aucun import Android) pour être
  * couvert par les tests JVM. Pour un MMS, {@link #body} contient le texte des
  * parties {@code text/plain} et {@link #attachments} le nombre de pièces
- * jointes (photos, vidéos, fichiers), sans les fichiers eux-mêmes.
+ * jointes (photos, vidéos, fichiers). Seules les photos sont référencées par
+ * leur identifiant de partie, afin de pouvoir les insérer dans le PDF sur
+ * demande ; les fichiers ne sont jamais lus sans cette option.
  */
 public final class SmsRecord {
 
@@ -29,14 +35,16 @@ public final class SmsRecord {
     public final int kind;
     public final int attachments;
     public final int photos;
+    /** Parties image du MMS, dans l'ordre du message (vide pour un SMS). */
+    public final List<Long> photoIds;
 
     /** Constructeur historique : un SMS sans numéro de fil connu. */
     public SmsRecord(long id, String address, String body, long date, int type) {
-        this(id, 0L, address, body, date, type, KIND_SMS, 0, 0);
+        this(id, 0L, address, body, date, type, KIND_SMS, 0, 0, null);
     }
 
     private SmsRecord(long id, long threadId, String address, String body, long date, int type,
-                      int kind, int attachments, int photos) {
+                      int kind, int attachments, int photos, List<Long> photoIds) {
         this.id = id;
         this.threadId = threadId;
         this.address = address == null ? "" : address;
@@ -46,15 +54,23 @@ public final class SmsRecord {
         this.kind = kind;
         this.attachments = Math.max(0, attachments);
         this.photos = Math.max(0, Math.min(this.attachments, photos));
+        this.photoIds = photoIds == null || photoIds.isEmpty()
+                ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(photoIds));
     }
 
     public static SmsRecord sms(long id, long threadId, String address, String body, long date, int type) {
-        return new SmsRecord(id, threadId, address, body, date, type, KIND_SMS, 0, 0);
+        return new SmsRecord(id, threadId, address, body, date, type, KIND_SMS, 0, 0, null);
     }
 
     public static SmsRecord mms(long id, long threadId, String address, String body, long date, int type,
                                 int attachments, int photos) {
-        return new SmsRecord(id, threadId, address, body, date, type, KIND_MMS, attachments, photos);
+        return mms(id, threadId, address, body, date, type, attachments, photos, null);
+    }
+
+    public static SmsRecord mms(long id, long threadId, String address, String body, long date, int type,
+                                int attachments, int photos, List<Long> photoIds) {
+        return new SmsRecord(id, threadId, address, body, date, type, KIND_MMS, attachments, photos, photoIds);
     }
 
     /** Vrai pour un MMS, faux pour un SMS. */

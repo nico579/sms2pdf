@@ -1,5 +1,7 @@
 package com.nico.sms2pdf.data;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -33,10 +35,17 @@ public final class MmsContent {
     }
 
     public static final class Part {
+        /** Identifiant de la partie, pour la relire depuis content://mms/part. */
+        public final long id;
         public final String contentType;
         public final String text;
 
         public Part(String contentType, String text) {
+            this(0L, contentType, text);
+        }
+
+        public Part(long id, String contentType, String text) {
+            this.id = id;
             this.contentType = contentType == null ? "" : contentType;
             this.text = text == null ? "" : text;
         }
@@ -46,11 +55,14 @@ public final class MmsContent {
         public final String text;
         public final int attachments;
         public final int photos;
+        /** Parties image, dans l'ordre du message, pour l'option « photos ». */
+        public final List<Long> photoIds;
 
-        Content(String text, int attachments, int photos) {
+        Content(String text, int attachments, int photos, List<Long> photoIds) {
             this.text = text;
             this.attachments = attachments;
             this.photos = photos;
+            this.photoIds = Collections.unmodifiableList(new ArrayList<>(photoIds));
         }
     }
 
@@ -75,6 +87,7 @@ public final class MmsContent {
     /** Texte lisible et pièces jointes d'un MMS. */
     public static Content content(List<Part> parts) {
         StringBuilder text = new StringBuilder();
+        List<Long> photoIds = new ArrayList<>();
         int attachments = 0;
         int photos = 0;
         if (parts != null) {
@@ -99,10 +112,13 @@ public final class MmsContent {
                 attachments++;
                 if (type.startsWith("image/")) {
                     photos++;
+                    if (part.id > 0) {
+                        photoIds.add(part.id);
+                    }
                 }
             }
         }
-        return new Content(text.toString(), attachments, photos);
+        return new Content(text.toString(), attachments, photos, photoIds);
     }
 
     /**

@@ -3,13 +3,16 @@ package com.nico.sms2pdf;
 import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -27,6 +30,7 @@ import com.nico.sms2pdf.data.MessageRepository;
 import com.nico.sms2pdf.data.SmsConversation;
 import com.nico.sms2pdf.data.SmsRecord;
 import com.nico.sms2pdf.pdf.ExportStore;
+import com.nico.sms2pdf.pdf.MmsPhotoLoader;
 import com.nico.sms2pdf.pdf.PdfExporter;
 import com.nico.sms2pdf.ui.MessageAdapter;
 import com.nico.sms2pdf.util.Dates;
@@ -42,6 +46,9 @@ public final class ConversationActivity extends AppCompatActivity {
     public static final String EXTRA_NAME = "com.nico.sms2pdf.extra.NAME";
     public static final String EXTRA_ADDRESSES = "com.nico.sms2pdf.extra.ADDRESSES";
     public static final String EXTRA_THREAD_IDS = "com.nico.sms2pdf.extra.THREAD_IDS";
+
+    private static final String PREFS_EXPORT = "export_options";
+    private static final String KEY_INCLUDE_PHOTOS = "include_photos";
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -92,7 +99,7 @@ public final class ConversationActivity extends AppCompatActivity {
 
         storagePermissionLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
-                granted -> doExport());
+                granted -> showExportOptions());
 
         loadMessages();
     }
@@ -204,11 +211,41 @@ public final class ConversationActivity extends AppCompatActivity {
                 != PackageManager.PERMISSION_GRANTED) {
             storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE);
         } else {
-            doExport();
+            showExportOptions();
         }
     }
 
-    private void doExport() {
+    /** Choix des options d'export, mémorisé d'une fois sur l'autre. */
+    private void showExportOptions() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        SharedPreferences preferences = getSharedPreferences(PREFS_EXPORT, MODE_PRIVATE);
+        View content = LayoutInflater.from(this).inflate(R.layout.dialog_export, null, false);
+        CheckBox includePhotos = content.findViewById(R.id.include_photos);
+        includePhotos.setChecked(preferences.getBoolean(KEY_INCLUDE_PHOTOS, false));
+        boolean hasPhotos = false;
+        for (SmsRecord record : messages) {
+            if (!record.photoIds.isEmpty()) {
+                hasPhotos = true;
+                break;
+            }
+        }
+        includePhotos.setEnabled(hasPhotos);
+        content.findViewById(R.id.photos_hint).setVisibility(hasPhotos ? View.VISIBLE : View.GONE);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.export_options_title)
+                .setView(content)
+                .setPositiveButton(R.string.export_confirm, (dialog, which) -> {
+                    preferences.edit().putBoolean(KEY_INCLUDE_PHOTOS, includePhotos.isChecked()).apply();
+                    doExport(includePhotos.isChecked());
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void doExport(boolean includePhotos) {
         if (exporting || conversation == null || messages.isEmpty()) {
             return;
         }
@@ -219,7 +256,9 @@ public final class ConversationActivity extends AppCompatActivity {
 
         io.execute(() -> {
             try {
-                PdfExporter.Result result = new PdfExporter(this).export(snapshotConversation, snapshotMessages);
+                PdfExporter.PhotoLoader photos = includePhotos ? new MmsPhotoLoader(this) : null;
+                PdfExporter.Result result =
+                        new PdfExporter(this).export(snapshotConversation, snapshotMessages, photos);
                 ExportStore.Saved saved = ExportStore.publish(this, result.file, result.fileName);
                 main.post(() -> onExported(result, saved));
             } catch (Exception error) {
@@ -237,6 +276,10 @@ public final class ConversationActivity extends AppCompatActivity {
         String pages = getResources().getQuantityString(R.plurals.plural_pages, result.pageCount, result.pageCount);
         String count = getResources().getQuantityString(
                 R.plurals.plural_messages, result.stats.total, result.stats.total);
+        if (result.photos > 0) {
+            count += " · " + getResources().getQuantityString(
+                    R.plurals.plural_photos, result.photos, result.photos);
+        }
         String location = saved.inDownloads
                 ? getString(R.string.saved_in_downloads, saved.fileName)
                 : getString(R.string.saved_in_cache);

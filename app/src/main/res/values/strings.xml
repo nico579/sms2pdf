@@ -32,8 +32,14 @@
 
     <string name="export_button">Exporter en PDF</string>
     <string name="exporting">Création du PDF…</string>
+    <string name="export_options_title">Exporter en PDF</string>
+    <string name="export_include_photos">Inclure les photos des MMS</string>
+    <string name="export_photos_hint">Les photos sont réduites et insérées après chaque message. Le PDF est plus lourd et l\'export plus long.</string>
+    <string name="export_confirm">Exporter</string>
+    <string name="cancel">Annuler</string>
     <string name="export_dialog_title">PDF généré</string>
-    <string name="export_dialog_message">%1$s\n\n%2$s</string>    <string name="saved_in_downloads">Enregistré dans Téléchargements/SMS2PDF/%1$s</string>
+    <string name="export_dialog_message">%1$s\n\n%2$s</string>
+    <string name="saved_in_downloads">Enregistré dans Téléchargements/SMS2PDF/%1$s</string>
     <string name="saved_in_cache">Enregistré dans le cache de l\'application ; le partage reste possible.</string>
     <string name="open">Ouvrir</string>
     <string name="share">Partager</string>
@@ -75,5 +81,9 @@
     <plurals name="plural_pages">
         <item quantity="one">%d page</item>
         <item quantity="other">%d pages</item>
+    </plurals>
+    <plurals name="plural_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
     </plurals>
 </resources>
