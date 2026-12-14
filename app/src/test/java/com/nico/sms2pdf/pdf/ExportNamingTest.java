@@ -35,4 +35,12 @@ public class ExportNamingTest {
         assertEquals("SMS_Maman_" + expectedStamp + ".pdf",
                 ExportNaming.pdfFileName("Maman", timestamp));
     }
+
+    @Test
+    public void buildsArchiveFileName() {
+        long timestamp = 1_700_000_000_000L;
+        String expectedStamp = new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new Date(timestamp));
+        assertEquals("SMS2PDF_archive_" + expectedStamp + ".zip",
+                ExportNaming.archiveFileName(timestamp));
+    }
 }
