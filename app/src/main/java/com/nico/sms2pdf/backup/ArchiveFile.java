@@ -8,6 +8,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Format d'archive des messages SMS et MMS, en texte séparé par des points-virgules.
@@ -18,22 +19,36 @@ import java.util.List;
  * et modifiable à la main, sans dépendance à une bibliothèque JSON.
  *
  * Seuls les champs utiles à la reconstitution sont conservés : nature du
- * message, adresse, date, sens, texte et nombre de pièces jointes.
+ * message, adresse, date, sens, texte, nombre de pièces jointes, et — depuis la
+ * version 2 — les fichiers photos rangés dans le dossier {@code photos} du ZIP.
+ * Les archives de version 1 restent lisibles.
  */
 public final class ArchiveFile {
 
     public static final String SIGNATURE = "sms2pdf-archive";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     public static final String FILE_NAME = "messages.csv";
 
     private static final char SEPARATOR = ';';
-    private static final String HEADER = "kind;address;date;type;body;attachments;photos";
+    private static final String HEADER_V1 = "kind;address;date;type;body;attachments;photos";
+    private static final String HEADER = HEADER_V1 + ";files";
 
     private ArchiveFile() {
     }
 
     /** Écrit la signature, l'en-tête puis chaque message, du plus récent au plus ancien. */
     public static void write(Writer writer, List<SmsRecord> records) throws IOException {
+        write(writer, records, java.util.Collections.emptyMap());
+    }
+
+    /**
+     * Écrit les messages en nommant les photos déjà rangées dans l'archive.
+     *
+     * @param files noms des fichiers photos par identifiant de MMS, vide quand
+     *              les photos ne sont pas incluses
+     */
+    public static void write(Writer writer, List<SmsRecord> records,
+                             Map<Long, List<String>> files) throws IOException {
         writer.write(SIGNATURE);
         writer.write(SEPARATOR);
         writer.write(Integer.toString(VERSION));
@@ -44,6 +59,9 @@ public final class ArchiveFile {
             if (record == null || record.isDraft()) {
                 continue;
             }
+            // Un SMS et un MMS peuvent porter le même identifiant numérique :
+            // seuls les MMS ont des fichiers, et seuls eux doivent les nommer.
+            List<String> own = record.isMms() ? files.get(record.id) : null;
             String[] fields = {
                     record.isMms() ? "MMS" : "SMS",
                     record.address,
@@ -51,7 +69,8 @@ public final class ArchiveFile {
                     Integer.toString(record.type),
                     record.body,
                     Integer.toString(record.attachments),
-                    Integer.toString(record.photos)
+                    Integer.toString(record.photos),
+                    own == null ? "" : join(own)
             };
             for (int i = 0; i < fields.length; i++) {
                 if (i > 0) {
@@ -62,6 +81,21 @@ public final class ArchiveFile {
             writer.write('\n');
         }
         writer.flush();
+    }
+
+    /** Noms de fichiers séparés par une espace : ils n'en contiennent jamais. */
+    private static String join(List<String> names) {
+        StringBuilder joined = new StringBuilder();
+        for (String name : names) {
+            if (name == null || name.isEmpty()) {
+                continue;
+            }
+            if (joined.length() > 0) {
+                joined.append(' ');
+            }
+            joined.append(name);
+        }
+        return joined.toString();
     }
 
     /** Relit une archive ; les messages ont un identifiant local nul. */
@@ -87,9 +121,11 @@ public final class ArchiveFile {
             throw new IOException("Archive créée par une version plus récente");
         }
         String header = input.readLine();
-        if (header == null || !HEADER.equals(header.trim())) {
+        String expected = version >= 2 ? HEADER : HEADER_V1;
+        if (header == null || !expected.equals(header.trim())) {
             throw new IOException("En-tête d'archive inattendu");
         }
+        int fieldCount = version >= 2 ? 8 : 7;
 
         List<SmsRecord> records = new ArrayList<>();
         String line;
@@ -98,7 +134,7 @@ public final class ArchiveFile {
                 continue;
             }
             List<String> fields = split(line);
-            if (fields.size() != 7) {
+            if (fields.size() != fieldCount) {
                 throw new IOException("Ligne d'archive incomplète : " + line);
             }
             records.add(toRecord(fields));

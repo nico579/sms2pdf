@@ -11,7 +11,9 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -29,6 +31,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.nico.sms2pdf.backup.ArchiveReader;
 import com.nico.sms2pdf.backup.ArchiveWriter;
 import com.nico.sms2pdf.backup.DefaultSmsRole;
+import com.nico.sms2pdf.backup.MmsPhotoSource;
 import com.nico.sms2pdf.backup.RestorePlan;
 import com.nico.sms2pdf.backup.SmsRestorer;
 import com.nico.sms2pdf.data.ContactDirectory;
@@ -56,6 +59,7 @@ public final class MainActivity extends AppCompatActivity {
     /** Préférences locales : aucun accès Internet, rien ne sort de l'appareil. */
     private static final String PREFERENCES = "sms2pdf";
     private static final String KEY_SORT = "sort_order";
+    private static final String KEY_ARCHIVE_PHOTOS = "archive_photos";
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -77,6 +81,7 @@ public final class MainActivity extends AppCompatActivity {
     private boolean loading;
     private boolean loadedOnce;
     private boolean archiveBusy;
+    private boolean archiveIncludePhotos;
 
     private RestorePlan.Plan pendingRestore;
 
@@ -375,10 +380,34 @@ public final class MainActivity extends AppCompatActivity {
         if (archiveBusy) {
             return;
         }
-        archiveExportLauncher.launch(ExportNaming.archiveFileName(System.currentTimeMillis()));
+        showArchiveOptions();
+    }
+
+    /** Choix des options d'archive, mémorisé d'une fois sur l'autre. */
+    private void showArchiveOptions() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        View content = LayoutInflater.from(this).inflate(R.layout.dialog_archive_options, null, false);
+        CheckBox includePhotos = content.findViewById(R.id.include_photos);
+        includePhotos.setChecked(preferences().getBoolean(KEY_ARCHIVE_PHOTOS, false));
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.archive_options_title)
+                .setView(content)
+                .setPositiveButton(R.string.export_confirm, (dialog, which) -> {
+                    archiveIncludePhotos = includePhotos.isChecked();
+                    preferences().edit()
+                            .putBoolean(KEY_ARCHIVE_PHOTOS, archiveIncludePhotos)
+                            .apply();
+                    archiveExportLauncher.launch(
+                            ExportNaming.archiveFileName(System.currentTimeMillis()));
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void writeArchive(Uri target) {
+        boolean includePhotos = archiveIncludePhotos;
         archiveBusy = true;
         Toast.makeText(this, R.string.archive_export_running, Toast.LENGTH_SHORT).show();
         io.execute(() -> {
@@ -398,15 +427,18 @@ public final class MainActivity extends AppCompatActivity {
                 }
                 final int sms = smsCount;
                 final int mms = mmsCount;
+                ArchiveWriter.PhotoSource photos = includePhotos ? new MmsPhotoSource(this) : null;
+                int photoCount;
                 try (OutputStream output = getContentResolver().openOutputStream(target, "wt")) {
                     if (output == null) {
                         throw new IOException("Destination inaccessible");
                     }
-                    ArchiveWriter.write(output, records);
+                    photoCount = ArchiveWriter.write(output, records, includePhotos, photos);
                 }
+                final int photoTotal = photoCount;
                 main.post(() -> {
                     archiveBusy = false;
-                    showArchiveExported(sms, mms);
+                    showArchiveExported(sms, mms, photoTotal);
                 });
             } catch (Exception error) {
                 main.post(() -> {
@@ -421,15 +453,23 @@ public final class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void showArchiveExported(int sms, int mms) {
+    private void showArchiveExported(int sms, int mms, int photos) {
         if (isFinishing() || isDestroyed()) {
             return;
         }
         String smsCount = getResources().getQuantityString(R.plurals.plural_sms, sms, sms);
         String mmsCount = getResources().getQuantityString(R.plurals.plural_mms, mms, mms);
+        String message;
+        if (photos > 0) {
+            String photoCount = getResources().getQuantityString(
+                    R.plurals.plural_photos, photos, photos);
+            message = getString(R.string.archive_export_message_photos, smsCount, mmsCount, photoCount);
+        } else {
+            message = getString(R.string.archive_export_message, smsCount, mmsCount);
+        }
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.archive_export_title)
-                .setMessage(getString(R.string.archive_export_message, smsCount, mmsCount))
+                .setMessage(message)
                 .setPositiveButton(R.string.close, null)
                 .show();
     }

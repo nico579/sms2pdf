@@ -70,6 +70,49 @@ public class ArchiveFileTest {
         assertFails("sms2pdf-archive;99\nkind;address;date;type;body;attachments;photos\n");
         assertFails("sms2pdf-archive;1\nkind;address;date;type;body;attachments;photos\n"
                 + "MAIL;06;1;1;texte;0;0\n");
+        assertFails("sms2pdf-archive;1\nkind;address;date;type;body;attachments;photos;files\n");
+        assertFails("sms2pdf-archive;2\nkind;address;date;type;body;attachments;photos\n");
+    }
+
+    @Test
+    public void readsVersionOneArchive() throws IOException {
+        String csv = "sms2pdf-archive;1\n"
+                + "kind;address;date;type;body;attachments;photos\n"
+                + "MMS;+33612345678;1700000001000;1;\"Photo ; jointe\";2;1\n";
+
+        List<SmsRecord> parsed = ArchiveFile.read(new StringReader(csv));
+
+        assertEquals(1, parsed.size());
+        assertEquals("Photo ; jointe", parsed.get(0).body);
+        assertEquals(1, parsed.get(0).photos);
+    }
+
+    @Test
+    public void writesAndReadsPhotoFileNames() throws IOException {
+        SmsRecord mms = SmsRecord.mms(7L, 651L, "+33612345678", "Vacances", 1700000001000L,
+                SmsRecord.TYPE_SENT, 3, 2);
+        // Même identifiant numérique qu'un SMS : les tables SMS et MMS sont
+        // distinctes, seul le MMS doit nommer ses fichiers.
+        SmsRecord sms = SmsRecord.sms(7L, 652L, "+33612345678", "Bonjour", 1700000002000L,
+                SmsRecord.TYPE_INBOX);
+        java.util.Map<Long, List<String>> files = new java.util.HashMap<>();
+        files.put(7L, Arrays.asList("photos/7_1.jpg", "photos/7_2.png"));
+
+        StringWriter writer = new StringWriter();
+        ArchiveFile.write(writer, Arrays.asList(mms, sms), files);
+        String csv = writer.toString();
+
+        assertTrue(csv.startsWith("sms2pdf-archive;2\n"));
+        assertTrue(csv.contains(";photos;files\n"));
+        assertTrue(csv.contains("photos/7_1.jpg photos/7_2.png"));
+
+        String smsLine = csv.lines().filter(line -> line.startsWith("SMS;")).findFirst().orElse("");
+        assertTrue(smsLine, smsLine.endsWith(";"));
+
+        List<SmsRecord> parsed = ArchiveFile.read(new StringReader(csv));
+        assertEquals(2, parsed.size());
+        assertEquals("Vacances", parsed.get(0).body);
+        assertEquals(2, parsed.get(0).photos);
     }
 
     private static void assertFails(String content) {
