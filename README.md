@@ -8,7 +8,7 @@ le convertit en PDF paginé. Interface en français, aucun accès Internet.
 
 ## Utilisation
 
-1. Installer `SMS2PDF-v1.4.0.apk` (voir [Installation](#installation)).
+1. Installer `SMS2PDF-v1.4.1.apk` (voir [Installation](#installation)).
 2. Au premier lancement, autoriser l'accès aux **SMS et MMS** ; l'accès aux
    **contacts** est facultatif et sert seulement à afficher les noms au lieu des
    numéros.
@@ -43,9 +43,14 @@ produit un PDF plus lourd et un export plus long.
 
 Le menu de la barre d'outils propose **Exporter l'archive**. Le fichier ZIP
 contient `messages.csv` (tous les SMS et MMS, un par ligne, texte compris) et un
-mode d'emploi. Les photos et autres pièces jointes ne sont pas incluses ; une
-archive de 3 000 messages pèse environ 130 Ko et reste lisible sans
-l'application.
+mode d'emploi. Une archive de 3 000 messages pèse environ 130 Ko et reste
+lisible sans l'application.
+
+La case **Inclure les photos des MMS**, proposée avant l'export et mémorisée,
+copie en plus les images d'origine dans un dossier `photos` du ZIP ; la dernière
+colonne du CSV donne leur nom de fichier. Rien n'est réduit : une archive
+illustrée peut peser plusieurs centaines de mégaoctets et l'export prend alors
+plusieurs minutes. Les vidéos et les autres fichiers ne sont jamais copiés.
 
 **Importer une archive** compare son contenu aux messages déjà présents
 (correspondant, date, sens et texte, quelle que soit l'écriture du numéro), puis
@@ -58,7 +63,10 @@ peuvent pas l'être.
 
 Seuls les **SMS** sont réinsérés. Les **MMS** sont exportés (texte et nombre de
 pièces jointes) et comptés à l'import, mais ne sont pas restaurés : réécrire un
-MMS exige de reconstruire son PDU binaire et ses parties, hors périmètre.
+MMS exige de reconstruire son PDU binaire et ses parties, hors périmètre. Les
+photos de l'archive restent donc une sauvegarde consultable, pas un élément
+réimportable. Les archives créées avant la version 1.4.1 (format 1, sans colonne
+`files`) restent lisibles.
 
 ## Installation
 
@@ -66,7 +74,7 @@ L'APK n'est pas distribué sur le Play Store. Depuis un navigateur ou un
 gestionnaire de fichiers Android :
 
 1. Autoriser l'installation depuis cette source si Android le demande.
-2. Ouvrir `SMS2PDF-v1.4.0.apk` et confirmer.
+2. Ouvrir `SMS2PDF-v1.4.1.apk` et confirmer.
 3. Si une version précédente est installée, elle est mise à jour sans perte de
    données tant que l'APK est signé avec la même clé (celle du dépôt).
 
@@ -142,15 +150,16 @@ réclame 32.5.1.
 
 ## Tests
 
-89 tests JVM couvrent les parties indépendantes d'Android : regroupement des
-numéros, indexation et recherche des conversations (accents et ponctuation
-ignorés), tri de la liste, interprétation des MMS (dates en secondes, parties
-texte, pièces jointes, adresses), mise à l'échelle des photos, nommage des
-fichiers, format d'archive (échappement CSV, ZIP, refus des fichiers étrangers),
-dédoublonnage avant restauration, statistiques, pagination du PDF et formats de
-dates français.
+96 tests JVM (dont deux Robolectric) couvrent les parties indépendantes
+d'Android : regroupement des numéros, indexation et recherche des conversations
+(accents et ponctuation ignorés), tri de la liste, interprétation des MMS (dates
+en secondes, parties texte, pièces jointes, adresses), mise à l'échelle des
+photos, reconnaissance des formats d'image, nommage des fichiers, format
+d'archive (échappement CSV, ZIP, colonne des photos, refus des fichiers
+étrangers), dédoublonnage avant restauration, statistiques, pagination du PDF et
+formats de dates français.
 
-Deux tests Robolectric ouvrent réellement `MainActivity` et
+Les deux tests Robolectric ouvrent réellement `MainActivity` et
 `ConversationActivity` : ils exercent le thème, les ressources, la mise en page
 et l'initialisation d'AppCompat, et attrapent les incompatibilités de
 dépendances qui ne se voient pas à la compilation (un `NoSuchMethodError` au

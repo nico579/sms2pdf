@@ -58,6 +58,9 @@
     <string name="archive_import_running">Lecture de l\'archive…</string>
     <string name="archive_export_title">Archive créée</string>
     <string name="archive_export_message">%1$s et %2$s exportés.\n\nLes photos et autres pièces jointes ne sont pas incluses. L\'archive se relit avec « Importer une archive ».</string>
+    <string name="archive_export_message_photos">%1$s et %2$s exportés, avec %3$s.\n\nLes photos sont dans le dossier photos du fichier ZIP et restent consultables sans l\'application. L\'archive se relit avec « Importer une archive ».</string>
+    <string name="archive_options_title">Exporter l\'archive</string>
+    <string name="archive_photos_hint">Les photos des MMS sont copiées dans l\'archive, sans réduction : le fichier peut peser plusieurs centaines de mégaoctets.</string>
     <string name="archive_export_failed">Création de l\'archive impossible : %1$s</string>
     <string name="archive_import_title">Archive lue</string>
     <string name="archive_import_message">%1$s dans l\'archive.\n%2$s sur le téléphone.\n%3$s.\n\n%4$s.</string>

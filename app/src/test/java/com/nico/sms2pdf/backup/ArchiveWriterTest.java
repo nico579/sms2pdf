@@ -15,7 +15,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -53,6 +55,71 @@ public class ArchiveWriterTest {
 
         assertEquals(1, parsed.size());
         assertEquals("Bonjour", parsed.get(0).body);
+    }
+
+    @Test
+    public void includesPhotosWhenAsked() throws IOException {
+        List<SmsRecord> source = Arrays.asList(
+                SmsRecord.mms(9L, 2L, "0612345678", "", 2000L, SmsRecord.TYPE_INBOX, 3, 2,
+                        Arrays.asList(21L, 22L)),
+                SmsRecord.sms(10L, 2L, "0612345678", "Texte", 3000L, SmsRecord.TYPE_SENT));
+
+        Map<Long, byte[]> photos = new HashMap<>();
+        photos.put(21L, jpeg());
+        photos.put(22L, png());
+
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        int count = ArchiveWriter.write(buffer, source, true, partId -> {
+            byte[] bytes = photos.get(partId);
+            return bytes == null ? null : new ByteArrayInputStream(bytes);
+        });
+
+        assertEquals(2, count);
+        List<String> names = entryNames(buffer.toByteArray());
+        assertTrue(names.toString(), names.contains("photos/9_1.jpg"));
+        assertTrue(names.toString(), names.contains("photos/9_2.png"));
+
+        List<SmsRecord> parsed = ArchiveReader.read(new ByteArrayInputStream(buffer.toByteArray()));
+        assertEquals(2, parsed.size());
+        assertEquals("", parsed.get(0).body);
+    }
+
+    @Test
+    public void skipsUnreadablePhotos() throws IOException {
+        List<SmsRecord> source = Arrays.asList(
+                SmsRecord.mms(9L, 2L, "0612345678", "", 2000L, SmsRecord.TYPE_INBOX, 2, 2,
+                        Arrays.asList(21L, 22L)));
+
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        int count = ArchiveWriter.write(buffer, source, true,
+                partId -> partId == 21L ? new ByteArrayInputStream(jpeg()) : null);
+
+        assertEquals(1, count);
+        List<String> names = entryNames(buffer.toByteArray());
+        assertTrue(names.toString(), names.contains("photos/9_1.jpg"));
+        assertEquals(1, names.stream().filter(name -> name.startsWith("photos/")).count());
+    }
+
+    @Test
+    public void writesNoPhotoWithoutOption() throws IOException {
+        List<SmsRecord> source = Arrays.asList(
+                SmsRecord.mms(9L, 2L, "0612345678", "", 2000L, SmsRecord.TYPE_INBOX, 1, 1,
+                        Arrays.asList(21L)));
+
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        int count = ArchiveWriter.write(buffer, source);
+        byte[] zip = buffer.toByteArray();
+
+        assertEquals(0, count);
+        assertEquals(0, entryNames(zip).stream().filter(name -> name.startsWith("photos/")).count());
+    }
+
+    private static byte[] jpeg() {
+        return new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3, 4, 5};
+    }
+
+    private static byte[] png() {
+        return new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 9, 9};
     }
 
     @Test
