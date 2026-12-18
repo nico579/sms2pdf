@@ -25,6 +25,11 @@ public final class Dates {
         return format(millis, "d MMM yyyy");
     }
 
+    /** Date courte sans mois en lettres, pour les boutons de plage. */
+    public static String numericDate(long millis) {
+        return format(millis, "dd/MM/yyyy");
+    }
+
     public static String longDate(long millis) {
         return capitalize(format(millis, "EEEE d MMMM yyyy"));
     }
@@ -79,6 +84,13 @@ public final class Dates {
     public static long startOfDay(long millis) {
         Calendar calendar = dayOf(millis);
         return calendar.getTimeInMillis();
+    }
+
+    /** Dernière milliseconde du jour de {@code millis} (23:59:59.999). */
+    public static long endOfDay(long millis) {
+        Calendar calendar = dayOf(millis);
+        calendar.add(Calendar.DAY_OF_YEAR, 1);
+        return calendar.getTimeInMillis() - 1;
     }
 
     public static boolean sameDay(long first, long second) {

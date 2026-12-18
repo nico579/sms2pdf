@@ -68,4 +68,13 @@ public class DatesTest {
         assertEquals("Mardi", Dates.capitalize("mardi"));
         assertEquals("", Dates.capitalize(""));
     }
+
+    @Test
+    public void coversWholeDay() {
+        long day = millis(2026, Calendar.MARCH, 3, 12, 0);
+
+        assertEquals(millis(2026, Calendar.MARCH, 3, 0, 0), Dates.startOfDay(day));
+        assertEquals(millis(2026, Calendar.MARCH, 4, 0, 0) - 1, Dates.endOfDay(day));
+        assertEquals("03/03/2026", Dates.numericDate(day));
+    }
 }

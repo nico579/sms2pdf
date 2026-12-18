@@ -35,6 +35,13 @@
     <string name="export_options_title">Exporter en PDF</string>
     <string name="export_include_photos">Inclure les photos des MMS</string>
     <string name="export_photos_hint">Les photos sont réduites et insérées après chaque message. Le PDF est plus lourd et l\'export plus long.</string>
+    <string name="export_limit_dates">Limiter à une plage de dates</string>
+    <string name="export_dates_hint">Seuls les messages compris entre ces deux dates sont exportés.</string>
+    <string name="export_date_from">Du %1$s</string>
+    <string name="export_date_to">Au %1$s</string>
+    <string name="export_date_from_default">Du…</string>
+    <string name="export_date_to_default">Au…</string>
+    <string name="export_range_empty">Aucun message entre ces deux dates.</string>
     <string name="export_confirm">Exporter</string>
     <string name="cancel">Annuler</string>
     <string name="export_dialog_title">PDF généré</string>
