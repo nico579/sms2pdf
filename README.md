@@ -8,7 +8,7 @@ le convertit en PDF paginé. Interface en français, aucun accès Internet.
 
 ## Utilisation
 
-1. Installer `SMS2PDF-v1.4.1.apk` (voir [Installation](#installation)).
+1. Installer `SMS2PDF-v1.5.0.apk` (voir [Installation](#installation)).
 2. Au premier lancement, autoriser l'accès aux **SMS et MMS** ; l'accès aux
    **contacts** est facultatif et sert seulement à afficher les noms au lieu des
    numéros.
@@ -18,7 +18,10 @@ le convertit en PDF paginé. Interface en français, aucun accès Internet.
    défaut ; le bouton **Trier** de la barre d'outils propose aussi le dernier
    message le plus récent ou le nom de A à Z, et le choix est mémorisé.
 4. Appuyer sur **Exporter en PDF**. Une option permet d'**inclure les photos des
-   MMS** ; le choix est mémorisé. Le fichier est enregistré dans
+   MMS** ; le choix est mémorisé. La case **Limiter à une plage de dates** (décochée
+   par défaut : tous les messages sont exportés) ouvre deux sélecteurs de date,
+   du premier au dernier message ; seuls les messages compris entre ces deux
+   jours sont alors exportés. Le fichier est enregistré dans
    `Téléchargements/SMS2PDF/` et peut être ouvert ou partagé depuis le dialogue
    qui s'affiche.
 
@@ -74,7 +77,7 @@ L'APK n'est pas distribué sur le Play Store. Depuis un navigateur ou un
 gestionnaire de fichiers Android :
 
 1. Autoriser l'installation depuis cette source si Android le demande.
-2. Ouvrir `SMS2PDF-v1.4.1.apk` et confirmer.
+2. Ouvrir `SMS2PDF-v1.5.0.apk` et confirmer.
 3. Si une version précédente est installée, elle est mise à jour sans perte de
    données tant que l'APK est signé avec la même clé (celle du dépôt).
 
@@ -150,14 +153,14 @@ réclame 32.5.1.
 
 ## Tests
 
-96 tests JVM (dont deux Robolectric) couvrent les parties indépendantes
+101 tests JVM (dont deux Robolectric) couvrent les parties indépendantes
 d'Android : regroupement des numéros, indexation et recherche des conversations
 (accents et ponctuation ignorés), tri de la liste, interprétation des MMS (dates
 en secondes, parties texte, pièces jointes, adresses), mise à l'échelle des
-photos, reconnaissance des formats d'image, nommage des fichiers, format
-d'archive (échappement CSV, ZIP, colonne des photos, refus des fichiers
-étrangers), dédoublonnage avant restauration, statistiques, pagination du PDF et
-formats de dates français.
+photos, reconnaissance des formats d'image, nommage des fichiers, plage de dates
+d'export, format d'archive (échappement CSV, ZIP, colonne des photos, refus des
+fichiers étrangers), dédoublonnage avant restauration, statistiques, pagination
+du PDF et formats de dates français.
 
 Les deux tests Robolectric ouvrent réellement `MainActivity` et
 `ConversationActivity` : ils exercent le thème, les ressources, la mise en page
