@@ -3,8 +3,10 @@
 ## Périmètre
 
 Application Android personnelle, hors Play Store, qui convertit un fil SMS en
-PDF. Interface en français. Aucune permission Internet ne doit être ajoutée :
-les messages restent sur l'appareil.
+PDF. Interface en français. Les messages restent sur l'appareil : la seule
+permission réseau autorisée est `INTERNET`, uniquement pour vérifier et
+télécharger les mises à jour depuis les releases GitHub du dépôt. Ne jamais
+envoyer de message, de contact, de PDF ni d'archive sur le réseau.
 
 ## Build
 

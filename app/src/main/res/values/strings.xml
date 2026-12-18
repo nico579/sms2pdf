@@ -94,6 +94,22 @@
     <string name="incoming_mms_unsupported">Un MMS est arrivé pendant que SMS → PDF était l\'application SMS par défaut : il n\'a pas pu être enregistré.</string>
     <string name="compose_unsupported">SMS → PDF ne sert pas à envoyer des messages. Rendez le rôle SMS à votre application de messagerie dans les réglages.</string>
 
+    <string name="update_action">Vérifier les mises à jour</string>
+    <string name="update_checking">Recherche d\'une mise à jour…</string>
+    <string name="update_available_title">Mise à jour disponible</string>
+    <string name="update_available_message">La version %1$s est disponible.\n\nVersion installée : %2$s\nTaille du téléchargement : %3$s</string>
+    <string name="update_install">Installer</string>
+    <string name="update_later">Plus tard</string>
+    <string name="update_downloading">Téléchargement de la mise à jour</string>
+    <string name="update_downloading_message">Version %1$s. L\'APK sera contrôlé (taille, empreinte SHA-256, signature) avant l\'installation.</string>
+    <string name="update_permission">Autorisez SMS → PDF à installer des applications, puis revenez dans l\'application.</string>
+    <string name="update_permission_refused">L\'autorisation d\'installer des applications n\'a pas été accordée.</string>
+    <string name="update_permission_unavailable">Impossible d\'ouvrir le réglage d\'installation des applications.</string>
+    <string name="update_installer_missing">Aucun installateur d\'applications n\'est disponible sur cet appareil.</string>
+    <string name="update_failed">Mise à jour impossible : %1$s</string>
+    <string name="update_check_failed">Vérification impossible : %1$s</string>
+    <string name="update_up_to_date">SMS → PDF est à jour (v%1$s).</string>
+
     <string name="pdf_document_title">Historique des messages</string>
     <string name="pdf_brand">SMS → PDF</string>
     <string name="pdf_empty">Aucun message dans cette conversation.</string>

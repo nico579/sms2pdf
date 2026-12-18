@@ -1,14 +1,16 @@
 # SMS → PDF
 
 Application Android personnelle qui lit l'historique SMS et MMS d'un contact et
-le convertit en PDF paginé. Interface en français, aucun accès Internet.
+le convertit en PDF paginé. Interface en français ; les messages restent sur
+l'appareil et l'application n'accède à Internet que pour chercher ses mises à
+jour.
 
 **[Télécharger la dernière version](https://github.com/nico579/sms2pdf/releases/latest)**
 (APK signé, Android 8.0 ou plus récent).
 
 ## Utilisation
 
-1. Installer `SMS2PDF-v1.5.0.apk` (voir [Installation](#installation)).
+1. Installer `SMS2PDF-v1.6.0.apk` (voir [Installation](#installation)).
 2. Au premier lancement, autoriser l'accès aux **SMS et MMS** ; l'accès aux
    **contacts** est facultatif et sert seulement à afficher les noms au lieu des
    numéros.
@@ -77,11 +79,17 @@ L'APK n'est pas distribué sur le Play Store. Depuis un navigateur ou un
 gestionnaire de fichiers Android :
 
 1. Autoriser l'installation depuis cette source si Android le demande.
-2. Ouvrir `SMS2PDF-v1.5.0.apk` et confirmer.
+2. Ouvrir `SMS2PDF-v1.6.0.apk` et confirmer.
 3. Si une version précédente est installée, elle est mise à jour sans perte de
    données tant que l'APK est signé avec la même clé (celle du dépôt).
 
 Les mises à jour se font en installant le nouvel APK par-dessus l'ancien.
+L'application les propose elle-même : au lancement, silencieusement, ou par
+l'entrée **Vérifier les mises à jour** du menu. Elle interroge la dernière
+release GitHub, télécharge l'APK `SMS2PDF-v…apk` en HTTPS, contrôle sa taille,
+son empreinte SHA-256, son paquet, sa version et sa signature, puis ouvre
+l'installateur d'Android. La première fois, Android demande d'autoriser
+SMS → PDF à installer des applications.
 
 ## Permissions et vie privée
 
@@ -91,10 +99,16 @@ Les mises à jour se font en installant le nouvel APK par-dessus l'ancien.
 | `READ_CONTACTS` | Afficher les noms associés aux numéros. Facultatif. |
 | `WRITE_EXTERNAL_STORAGE` | Enregistrer dans Téléchargements, uniquement jusqu'à Android 9. |
 | `WRITE_SMS`, `SEND_SMS`, `RECEIVE_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH` | Rôle d'application SMS par défaut, demandé uniquement pour restaurer une archive ; Android les accorde avec ce rôle, le temps de l'opération. |
+| `INTERNET` | Vérifier les mises à jour sur GitHub et télécharger l'APK. Aucun message, contact, PDF ou archive n'est envoyé. |
+| `REQUEST_INSTALL_PACKAGES` | Ouvrir l'installateur d'Android pour l'APK de mise à jour téléchargé. |
 
-L'application ne déclare **aucune permission Internet** : les messages ne
-quittent jamais l'appareil. Les PDF sont écrits localement, et le partage passe
-par un `FileProvider` qui n'expose que le fichier choisi.
+L'application n'accède à Internet que pour chercher ses mises à jour, en HTTPS
+uniquement, sur `api.github.com`, `github.com` et leurs serveurs de
+téléchargement (`release-assets.githubusercontent.com`,
+`objects.githubusercontent.com`). Les messages, contacts, PDF et archives ne
+quittent jamais l'appareil ; il n'y a ni compte, ni statistique, ni publicité.
+Les PDF sont écrits localement, et le partage passe par un `FileProvider` qui
+n'expose que le fichier choisi.
 
 ## Limites connues
 
@@ -153,20 +167,22 @@ réclame 32.5.1.
 
 ## Tests
 
-101 tests JVM (dont deux Robolectric) couvrent les parties indépendantes
+115 tests JVM (dont seize Robolectric) couvrent les parties indépendantes
 d'Android : regroupement des numéros, indexation et recherche des conversations
 (accents et ponctuation ignorés), tri de la liste, interprétation des MMS (dates
 en secondes, parties texte, pièces jointes, adresses), mise à l'échelle des
 photos, reconnaissance des formats d'image, nommage des fichiers, plage de dates
 d'export, format d'archive (échappement CSV, ZIP, colonne des photos, refus des
 fichiers étrangers), dédoublonnage avant restauration, statistiques, pagination
-du PDF et formats de dates français.
+du PDF, formats de dates français et logique de mise à jour (versions, release
+GitHub, empreintes SHA-256, hôtes autorisés).
 
-Les deux tests Robolectric ouvrent réellement `MainActivity` et
+Deux tests Robolectric ouvrent réellement `MainActivity` et
 `ConversationActivity` : ils exercent le thème, les ressources, la mise en page
 et l'initialisation d'AppCompat, et attrapent les incompatibilités de
 dépendances qui ne se voient pas à la compilation (un `NoSuchMethodError` au
-démarrage a été trouvé de cette façon).
+démarrage a été trouvé de cette façon). Les quatorze autres tests Robolectric
+valident l'interprétation des réponses JSON de GitHub sans réseau.
 
 ```powershell
 .\build.ps1 -Mode tests
@@ -181,6 +197,7 @@ app/src/main/java/com/nico/sms2pdf/
   data/                        modèle, accès SMS et MMS, annuaire, regroupement, tri
   pdf/                         génération A4, pagination, nommage, stockage
   backup/                      archive ZIP, dédoublonnage et restauration des SMS
+  update/                      mise à jour depuis les releases GitHub (contrôle, signature)
   ui/                          adaptateurs RecyclerView et couleurs d'avatar
   util/                        dates françaises
 ```
