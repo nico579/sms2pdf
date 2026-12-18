@@ -17,4 +17,9 @@
         android:id="@+id/action_import_archive"
         android:title="@string/archive_import_action"
         app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_check_updates"
+        android:title="@string/update_action"
+        app:showAsAction="never" />
 </menu>

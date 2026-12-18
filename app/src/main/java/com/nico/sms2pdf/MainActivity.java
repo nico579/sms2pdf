@@ -11,15 +11,18 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.format.Formatter;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -44,7 +47,11 @@ import com.nico.sms2pdf.data.SmsRecord;
 import com.nico.sms2pdf.data.SmsRepository;
 import com.nico.sms2pdf.pdf.ExportNaming;
 import com.nico.sms2pdf.ui.ConversationAdapter;
+import com.nico.sms2pdf.update.Release;
+import com.nico.sms2pdf.update.UpdateClient;
+import com.nico.sms2pdf.update.UpdateInstaller;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -83,6 +90,12 @@ public final class MainActivity extends AppCompatActivity {
     private boolean archiveBusy;
     private boolean archiveIncludePhotos;
 
+    private boolean updateBusy;
+    private volatile boolean updateCancelled;
+    private boolean waitingInstallPermission;
+    private File pendingUpdateApk;
+    private AlertDialog updateDialog;
+
     private RestorePlan.Plan pendingRestore;
 
     private ActivityResultLauncher<String[]> permissionLauncher;
@@ -110,6 +123,10 @@ public final class MainActivity extends AppCompatActivity {
             }
             if (item.getItemId() == R.id.action_import_archive) {
                 startArchiveImport();
+                return true;
+            }
+            if (item.getItemId() == R.id.action_check_updates) {
+                checkForUpdates(false);
                 return true;
             }
             return false;
@@ -184,6 +201,11 @@ public final class MainActivity extends AppCompatActivity {
         } else {
             showPermissionState(getString(R.string.permission_body));
         }
+        // Vérification silencieuse au lancement, comme hike2gpx ; jamais en
+        // build de développement pour ne pas ouvrir le réseau pendant les tests.
+        if (!BuildConfig.DEBUG && savedInstanceState == null) {
+            checkForUpdates(true);
+        }
     }
 
     @Override
@@ -199,11 +221,21 @@ public final class MainActivity extends AppCompatActivity {
         } else if (!loadedOnce && !loading) {
             loadConversations();
         }
+        if (waitingInstallPermission) {
+            waitingInstallPermission = false;
+            if (getPackageManager().canRequestPackageInstalls()) {
+                installUpdate();
+            } else {
+                Toast.makeText(this, R.string.update_permission_refused, Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        updateCancelled = true;
+        dismissUpdateDialog();
         io.shutdown();
     }
 
@@ -680,6 +712,159 @@ public final class MainActivity extends AppCompatActivity {
         preferences().edit().putString(KEY_SORT, order.name()).apply();
         ConversationSort.sort(conversations, sortOrder);
         updateVisibleConversations();
+    }
+
+    // --- Mise à jour depuis les releases GitHub --------------------------------
+
+    /**
+     * Interroge la dernière release GitHub. Silencieuse au lancement : une
+     * absence de réseau ou une réponse inattendue ne dérange pas l'utilisateur.
+     */
+    private void checkForUpdates(boolean silent) {
+        if (updateBusy) {
+            return;
+        }
+        updateBusy = true;
+        if (!silent) {
+            Toast.makeText(this, R.string.update_checking, Toast.LENGTH_SHORT).show();
+        }
+        io.execute(() -> {
+            try {
+                Release release = new UpdateClient().latest(BuildConfig.VERSION_NAME);
+                main.post(() -> {
+                    updateBusy = false;
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    if (release == null) {
+                        if (!silent) {
+                            Toast.makeText(MainActivity.this,
+                                    getString(R.string.update_up_to_date, BuildConfig.VERSION_NAME),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    } else {
+                        proposeUpdate(release);
+                    }
+                });
+            } catch (Exception error) {
+                main.post(() -> {
+                    updateBusy = false;
+                    if (!silent && !isFinishing() && !isDestroyed()) {
+                        Toast.makeText(MainActivity.this,
+                                getString(R.string.update_check_failed, describe(error)),
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private void proposeUpdate(Release release) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.update_available_title)
+                .setMessage(getString(R.string.update_available_message,
+                        release.version(), BuildConfig.VERSION_NAME,
+                        Formatter.formatShortFileSize(this, release.size())))
+                .setPositiveButton(R.string.update_install,
+                        (dialog, which) -> downloadUpdate(release))
+                .setNegativeButton(R.string.update_later, null)
+                .show();
+    }
+
+    /** Télécharge l'APK, le contrôle, puis ouvre l'installateur d'Android. */
+    private void downloadUpdate(Release release) {
+        updateCancelled = false;
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        int padding = Math.round(24 * getResources().getDisplayMetrics().density);
+        bar.setPadding(padding, padding, padding, padding);
+        updateDialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.update_downloading)
+                .setMessage(getString(R.string.update_downloading_message, release.version()))
+                .setView(bar)
+                .setNegativeButton(R.string.cancel, (dialog, which) -> updateCancelled = true)
+                .setOnCancelListener(dialog -> updateCancelled = true)
+                .create();
+        updateDialog.show();
+        updateBusy = true;
+        io.execute(() -> {
+            try {
+                File apk = new UpdateClient().download(release,
+                        UpdateInstaller.directory(this),
+                        (received, total) -> main.post(() -> {
+                            if (total > 0 && updateDialog != null && updateDialog.isShowing()) {
+                                bar.setProgress((int) (received * 1000 / total));
+                            }
+                        }),
+                        () -> !updateCancelled);
+                UpdateInstaller.verify(this, apk, release);
+                main.post(() -> {
+                    updateBusy = false;
+                    dismissUpdateDialog();
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    pendingUpdateApk = apk;
+                    installUpdate();
+                });
+            } catch (Exception error) {
+                main.post(() -> {
+                    updateBusy = false;
+                    dismissUpdateDialog();
+                    if (updateCancelled || isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(MainActivity.this,
+                            getString(R.string.update_failed, describe(error)),
+                            Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void dismissUpdateDialog() {
+        if (updateDialog != null) {
+            try {
+                updateDialog.dismiss();
+            } catch (RuntimeException ignored) {
+                // L'écran a déjà été détruit.
+            }
+            updateDialog = null;
+        }
+    }
+
+    /**
+     * L'installateur d'Android. La première fois, Android demande d'autoriser
+     * SMS → PDF à installer des applications : on ouvre ce réglage, et l'on
+     * reprend au retour (onResume).
+     */
+    private void installUpdate() {
+        File apk = pendingUpdateApk;
+        if (apk == null) {
+            return;
+        }
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            waitingInstallPermission = true;
+            Toast.makeText(this, R.string.update_permission, Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (RuntimeException error) {
+                waitingInstallPermission = false;
+                Toast.makeText(this, R.string.update_permission_unavailable,
+                        Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        pendingUpdateApk = null;
+        try {
+            startActivity(UpdateInstaller.intent(this, apk));
+        } catch (RuntimeException error) {
+            Toast.makeText(this, R.string.update_installer_missing, Toast.LENGTH_LONG).show();
+        }
     }
 
     private static String describe(Exception error) {

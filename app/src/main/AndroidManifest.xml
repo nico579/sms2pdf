@@ -4,6 +4,12 @@
     <!-- Lecture de l'historique SMS et MMS et résolution des noms de contacts. -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!-- La mise à jour depuis les releases GitHub : seule la liste des versions
+         et l'APK sont téléchargés. Aucun message ne quitte l'appareil. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- L'APK téléchargé est confié à l'installateur d'Android. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Écriture dans Téléchargements uniquement avant Android 10 (API 29). -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -116,6 +122,17 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Seul l'APK de mise à jour est partagé avec l'installateur. -->
+        <provider
+            android:name=".update.UpdateProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
         </provider>
     </application>
 
